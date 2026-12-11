@@ -21,6 +21,15 @@ A new project passes the same verification criteria locally and in CI using a pi
 
 ## Scope and boundaries
 
-The kit owns Python engineering policy, Python checks, and task-specific Python skills. [ai-devkit](https://github.com/Semtexcz/ai-devkit) owns general software delivery workflows and cross-language tooling. [ai-project-planner](https://github.com/Semtexcz/ai-project-planner) owns planning and execution management records. [ai-docs-kit](https://github.com/Semtexcz/ai-docs-kit) owns cross-project documentation standards and workflows. A project may combine them by explicitly integrating their entry points and respecting their file ownership.
+The kit owns Python-specific engineering guidance, policy adaptation, native
+configuration, checks, and task workflows. The
+[AI Software Engineering Kit](https://github.com/Semtexcz/ai-software-engineering-kit)
+owns general engineering obligations and reusable technical skills. The Python
+Kit ships a pinned local copy for standalone use. AI Dev Kit owns capability
+composition, configured delivery infrastructure, and autonomous delivery
+workflows. AI Docs Kit owns documentation engineering. AI Context Kit owns
+context management and agent-facing routing conventions. AI Project Planner owns
+planning and planning governance. Projects may combine kits through explicit
+integration and disjoint file ownership. See the [current ownership decision](docs/m2.5-migration-plan.md).
 
 The first release has no custom CLI, rule or lint framework, audit engine, dependency or skill manager, hosted service, shared runtime framework, model evaluation or benchmarking, or advanced duplicate-code, mutation, performance, or public API compatibility infrastructure. The [MVP specification](docs/mvp.md) defines the supported workflows.
