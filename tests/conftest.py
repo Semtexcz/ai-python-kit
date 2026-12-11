@@ -71,12 +71,12 @@ def baseline(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if lock.returncode != 0:
         raise AssertionError(f"uv lock failed:\n{lock.stdout}\n{lock.stderr}")
     sync = run(
-        ["uv", "sync", "--group", "ai-python-kit"],
+        [just, "--justfile", ".ai-python/kit/justfile", "--working-directory", ".", "provision"],
         cwd=destination,
         env=tool_env(),
     )
     if sync.returncode != 0:
-        raise AssertionError(f"uv sync failed:\n{sync.stdout}\n{sync.stderr}")
+        raise AssertionError(f"kit provisioning failed:\n{sync.stdout}\n{sync.stderr}")
     shutil.rmtree(destination / ".ai-python/.venv", ignore_errors=True)
     shutil.rmtree(destination / ".ai-python/cache", ignore_errors=True)
     return destination

@@ -37,7 +37,7 @@ Then complete the proposal:
 
 ```sh
 uv lock
-uv sync --group ai-python-kit
+just --justfile .ai-python/kit/justfile --working-directory . provision
 just --justfile .ai-python/kit/justfile --working-directory . check
 ```
 

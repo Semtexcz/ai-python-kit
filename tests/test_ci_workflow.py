@@ -28,8 +28,8 @@ def test_workflow_runs_the_same_local_command_and_online_mode() -> None:
     text = _text()
     assert COMMAND in text
     assert f"{COMMAND} online" in text
-    assert "uv lock --check" in text
-    assert "uv sync --locked --no-default-groups --group ai-python-kit" in text
+    assert COMMAND.replace(" check", " provision") in text
+    assert "uv sync" not in text
     assert "schedule:" in text
     assert "workflow_dispatch:" in text
 
@@ -60,5 +60,6 @@ def test_rendered_adoption_proposal_is_executable_workflow(render) -> None:
     assert workflow["permissions"] == {"contents": "read"}
     steps = workflow["jobs"]["verify"]["steps"]
     assert steps[1]["with"]["version"] == "${{ env.UV_VERSION }}"
+    assert steps[-2]["run"] == COMMAND.replace(" check", " provision")
     assert steps[-1]["run"] == COMMAND
     assert not (project / ".github/workflows/ci.yml").exists()

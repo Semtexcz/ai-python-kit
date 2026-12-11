@@ -11,12 +11,51 @@ validate:
     PINNED="$(uv python find "$(cat .python-version)")"
     "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py validate
 
+# Provision the same locked environment used by the offline check.
+provision: (_sync "online")
+
+[private]
+_sync connectivity:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    export UV_PROJECT_ENVIRONMENT=.ai-python/.venv
+    if [[ {{ quote(connectivity) }} == "offline" ]]; then
+        export UV_OFFLINE=1
+    fi
+    JUST_DETAILS="$({{ quote(just_executable()) }} --version)"
+    if [[ "${JUST_DETAILS}" != "just 1.59.0" ]]; then
+        echo "error: verification requires just 1.59.0; found ${JUST_DETAILS}" >&2
+        exit 1
+    fi
+    UV_DETAILS="$(uv --version)"
+    if [[ "${UV_DETAILS}" != "uv 0.13.9" && "${UV_DETAILS}" != "uv 0.13.9 "* ]]; then
+        echo "error: verification requires uv 0.13.9; found ${UV_DETAILS}" >&2
+        exit 1
+    fi
+    PINNED="$(uv python find --offline "$(cat .python-version)")"
+    export UV_PYTHON="${PINNED}"
+    adapter() { "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py "$@"; }
+
+    adapter validate
+    uv lock --check || {
+        echo "error: could not validate uv.lock; review and refresh it before verification" >&2
+        exit 1
+    }
+    SYNC_TEXT="$(adapter sync-args)"
+    mapfile -t SYNC_ARGS <<< "${SYNC_TEXT}"
+    uv sync --locked --no-default-groups "${SYNC_ARGS[@]}" || {
+        echo "error: could not sync locked dependencies; run the kit's 'provision' recipe with package-index access" >&2
+        exit 1
+    }
+    uv run --no-sync python .ai-python/kit/adapter/ai_python_policy.py verification-versions
+
 # Run the unified verification workflow. Use `check online` for live advisories.
 check mode="offline":
     #!/usr/bin/env bash
     set -Eeuo pipefail
 
-    MODE="{{ mode }}"
+    MODE={{ quote(mode) }}
     if [[ "${MODE}" != "offline" && "${MODE}" != "online" ]]; then
         echo "error: mode must be offline or online" >&2
         exit 2
@@ -34,7 +73,6 @@ check mode="offline":
     unset COVERAGE_FILE COVERAGE_RCFILE PYTHONPATH GITLEAKS_CONFIG
 
     mkdir -p .ai-python/evidence .ai-python/cache
-    PINNED="$(uv python find "$(cat .python-version)")"
     adapter() { "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py "$@"; }
     adapter_env() { uv run --no-sync python .ai-python/kit/adapter/ai_python_policy.py "$@"; }
 
@@ -73,22 +111,12 @@ check mode="offline":
     begin() { CURRENT="$1"; }
 
     begin config
-    adapter validate
-    JUST_DETAILS="$({{ quote(just_executable()) }} --version)"
-    if [[ "${JUST_DETAILS}" != "just 1.59.0" ]]; then
-        echo "error: verification requires just 1.59.0; found ${JUST_DETAILS}" >&2
-        false
+    if [[ "${MODE}" == "offline" ]]; then
+        export UV_OFFLINE=1
     fi
-    UV_DETAILS="$(uv --version)"
-    if [[ "${UV_DETAILS}" != "uv 0.13.9" && "${UV_DETAILS}" != "uv 0.13.9 "* ]]; then
-        echo "error: verification requires uv 0.13.9; found ${UV_DETAILS}" >&2
-        false
-    fi
-    uv lock --check --offline
-    SYNC_TEXT="$(adapter sync-args)"
-    load_array SYNC_ARGS "${SYNC_TEXT}"
-    uv sync --locked --offline --no-default-groups "${SYNC_ARGS[@]}"
-    adapter_env verification-versions
+    PINNED="$(uv python find --offline "$(cat .python-version)")"
+    export UV_PYTHON="${PINNED}"
+    {{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _sync offline
     echo "PASS config"
 
     begin format
@@ -191,6 +219,8 @@ check mode="offline":
         echo "SKIP online.vulnerabilities (offline mode; use 'check online')"
     else
         begin online
+        SYNC_TEXT="$(adapter sync-args)"
+        load_array SYNC_ARGS "${SYNC_TEXT}"
         RUNTIME_TEXT="$(adapter export-runtime-args)"
         load_array RUNTIME_ARGS "${RUNTIME_TEXT}"
         uv export --locked --no-default-groups --no-dev --no-emit-project \

@@ -18,7 +18,7 @@ This directory is the initialization proposal checklist. The rendered project is
 
    ```sh
    uv lock
-   uv sync --group ai-python-kit
+   just --justfile .ai-python/kit/justfile --working-directory . provision
    just --justfile .ai-python/kit/justfile --working-directory . check
    ```
 
