@@ -102,8 +102,11 @@ check mode="offline":
     echo "PASS format"
 
     begin lint
+    # The AST check owns presence and pydoclint owns structured signatures.
     uv run --no-sync ruff check \
         --config .ai-python/config/ruff.toml \
+        --extend-per-file-ignores '*.py:D1' --extend-per-file-ignores '*.py:D417' \
+        --extend-per-file-ignores '*.pyi:D1' --extend-per-file-ignores '*.pyi:D417' \
         "${SOURCE_ARGS[@]}" "${TEST_ARGS[@]}"
     echo "PASS lint"
 

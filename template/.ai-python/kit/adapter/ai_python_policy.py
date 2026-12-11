@@ -707,6 +707,74 @@ def _validate_policy_header(data: dict[str, Any], problems: list[str]) -> None:
         _add(problems, "policy: quality must be minimal, standard, or strict")
 
 
+def _ruff_convention(path: Path) -> object:
+    visited: set[Path] = set()
+    while path not in visited:
+        visited.add(path)
+        config = _load_toml(path)
+        lint = _table(config, "lint")
+        for options in (lint, config):
+            style = _table(options, "pydocstyle")
+            if "convention" in style:
+                return style["convention"]
+        parent = config.get("extend")
+        if not isinstance(parent, str) or not parent:
+            return None
+        path = (path.parent / Path(parent).expanduser()).resolve()
+    raise AdapterError(f"{path}: cyclic Ruff config extension")
+
+
+def _validate_native_docstrings(policy: Policy, problems: list[str]) -> None:
+    docs = _table(policy.data, "docstrings")
+    selected = docs.get("format")
+    if not isinstance(selected, str) or selected not in DOCSTRING_FORMATS:
+        return
+    ruff = policy.root / CONFIG_DIR / "ruff.toml"
+    expected = "pep257" if selected == "sphinx" else selected
+    if ruff.is_file() and _ruff_convention(ruff.resolve()) != expected:
+        _add(
+            problems,
+            f"{CONFIG_DIR / ruff.name}: docstring convention must be '{expected}' "
+            f"for policy format '{selected}'",
+        )
+    if selected != "pep257":
+        _validate_pydoclint(policy.root / CONFIG_DIR / "flake8.ini", docs, selected, problems)
+
+
+def _validate_pydoclint(
+    path: Path, docs: dict[str, Any], selected: str, problems: list[str]
+) -> None:
+    if not path.is_file():
+        return
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read(path, encoding="utf-8")
+        style = parser.get("flake8", "style", fallback="")
+        skip_private = parser.getboolean(
+            "flake8", "skip-checking-private-functions", fallback=False
+        )
+    except (configparser.Error, ValueError) as exc:
+        _add(problems, f"{CONFIG_DIR / path.name}: invalid docstring configuration: {exc}")
+        return
+    if style != selected:
+        _add(problems, f"{CONFIG_DIR / path.name}: pydoclint docstring style must be '{selected}'")
+    scope = docs.get("scope")
+    categories = docs.get("categories", [])
+    private_scope = scope == "all" or (
+        scope == "custom"
+        and isinstance(categories, list)
+        and any(
+            category in ("functions", "methods", "properties", "tests") for category in categories
+        )
+    )
+    if private_scope and docs.get("private_detail") in ("standard", "detailed") and skip_private:
+        _add(
+            problems,
+            f"{CONFIG_DIR / path.name}: set skip-checking-private-functions = False "
+            "to check structured docstrings for selected private declarations",
+        )
+
+
 def _validate_native_references(root: Path, problems: list[str]) -> None:
     for name in NATIVE_CONFIG_FILES:
         path = root / CONFIG_DIR / name
@@ -744,6 +812,7 @@ def validate_policy(policy: Policy) -> list[str]:
     _validate_exceptions(policy, problems)
     _known_config_conflicts(policy.root, problems)
     _validate_native_references(policy.root, problems)
+    _validate_native_docstrings(policy, problems)
     return problems
 
 
@@ -1016,38 +1085,54 @@ def _check_class(context: _DocContext, node: ast.ClassDef, *, public: bool) -> N
             _check_method_group(context, node.name, name, nodes, method_public)
 
 
-def _warn_dynamic_all(context: _DocContext, statement: ast.stmt) -> None:
-    targets: Sequence[ast.expr]
-    value: ast.expr | None
-    if isinstance(statement, ast.Assign):
-        targets = statement.targets
+def _literal_module_exports(
+    context: _DocContext, statements: Sequence[ast.stmt]
+) -> set[str] | None:
+    exports: set[str] | None = None
+    for statement in statements:
+        if isinstance(statement, ast.Assign):
+            targets: Sequence[ast.expr] = statement.targets
+        elif isinstance(statement, (ast.AnnAssign, ast.AugAssign)):
+            targets = [statement.target]
+        else:
+            continue
+        if not any(isinstance(target, ast.Name) and target.id == "__all__" for target in targets):
+            continue
         value = statement.value
-    elif isinstance(statement, ast.AnnAssign):
-        targets = [statement.target]
-        value = statement.value
-    else:
-        return
-    if any(
-        isinstance(target, ast.Name) and target.id == "__all__" for target in targets
-    ) and not isinstance(value, (ast.List, ast.Tuple)):
+        if not isinstance(statement, ast.AugAssign) and isinstance(value, (ast.List, ast.Tuple)):
+            names = {
+                item.value
+                for item in value.elts
+                if isinstance(item, ast.Constant) and isinstance(item.value, str)
+            }
+            if all(
+                isinstance(item, ast.Constant) and isinstance(item.value, str)
+                for item in value.elts
+            ):
+                exports = names
+                continue
+        exports = None
         context.warnings.append(f"{context.path}:{statement.lineno}: dynamic __all__ needs review")
+    return exports
 
 
 def _check_module_statement(
-    context: _DocContext, statement: ast.stmt, *, public_module: bool
+    context: _DocContext,
+    statement: ast.stmt,
+    *,
+    public_module: bool,
+    exports: set[str] | None,
 ) -> None:
+    if not isinstance(statement, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        return
+    name = statement.name
+    public = public_module and (_is_public_name(name) if exports is None else name in exports)
+    if context.scope == "public" and not public:
+        return
     if isinstance(statement, ast.ClassDef):
-        public = _is_public_name(statement.name)
-        if context.scope == "public" and not public:
-            return
-        _check_class(context, statement, public=public and public_module)
-    elif isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        public = _is_public_name(statement.name)
-        if context.scope == "public" and (not public or not public_module):
-            return
-        if "functions" not in context.categories or _has_decorator(statement, "overload"):
-            return
-        _target(context.path, statement, "function", statement.name, context.missing)
+        _check_class(context, statement, public=public)
+    elif "functions" in context.categories and not _has_decorator(statement, "overload"):
+        _target(context.path, statement, "function", name, context.missing)
 
 
 def _check_module(
@@ -1070,9 +1155,9 @@ def _check_module(
     context = _DocContext(path, categories, scope, missing, warnings)
     if "modules" in categories and (scope in {"all", "custom"} or public_module):
         _target(path, tree, "module", relpath, missing)
+    exports = _literal_module_exports(context, tree.body)
     for statement in tree.body:
-        _warn_dynamic_all(context, statement)
-        _check_module_statement(context, statement, public_module=public_module)
+        _check_module_statement(context, statement, public_module=public_module, exports=exports)
 
 
 def _python_files(root: Path, paths: Sequence[str]) -> list[Path]:
