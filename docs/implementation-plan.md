@@ -49,9 +49,17 @@ Each milestone has an observable outcome and exit evidence. The maintainer autho
 - **Scope** · Exercise [C01–C07](m2.5-migration-plan.md#composition-acceptance-criteria) against Alternative C, including independent lineages and the legacy Dev Kit overlay negative.
 - **Entry** · Begin as a separate milestone after PY-M2.5B review and maintainer authorization.
 
+## PY-M3A — Technical remediation and candidate preparation
+
+The maintainer authorized focused remediation on the merged PY-M2.5C baseline.
+The change covers adoption CI, the hexagonal CLI map, policy schema, toolchain
+pins, docstring consistency, local and CI dependency provisioning, adapter
+modularity, and repository-level maintainer CI. See the [implementation
+report](m3a-report.md) for revisions, evidence and the handoff.
+
 ## M3 — Independent acceptance and release preparation
 
-- **Status** · Not started. M1/M2 stop before independent review and release work.
+- **Status** · PY-M3B independent acceptance awaits separate maintainer authorization.
 - **Outcome** · The maintainer has independent evidence to accept or remediate v0.1.0.
 - **Dependencies** · M1 and M2 exits, one representative pre-existing pilot project, and a reviewer independent of the implementation.
 - **Tasks**
