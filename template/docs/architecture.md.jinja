@@ -21,7 +21,7 @@ This document is the project-owned architecture reference named by `.ai-python/p
 - `{{ package }}.application.use_case` coordinates the use case.
 - `{{ package }}.adapters.console` implements the port.
 - `{{ package }}.composition` wires the adapter.
-{% if profile_cli %}- `{{ package }}.adapters.cli` translates command-line input.{% endif %}
+{% if profile_cli %}- `{{ package }}.cli` translates command-line input and invokes the console adapter.{% endif %}
 {% endif %}
 
 ## Static contracts
