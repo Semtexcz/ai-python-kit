@@ -217,3 +217,77 @@ def test_policy_mutations_fail_with_actionable_diagnostics(
     result = _validate(project)
     assert result.returncode == 1, f"{label} unexpectedly passed: {result.stdout}"
     assert expected in result.stderr, f"{label}: expected '{expected}' in:\n{result.stderr}"
+
+
+@pytest.mark.parametrize(
+    "section",
+    ("project", "architecture", "dependencies", "typing", "docstrings", "testing", "review"),
+)
+def test_unknown_nested_policy_key_fails(render, section: str) -> None:
+    project = render()
+    _replace(
+        project / ".ai-python/policy.toml",
+        f"[{section}]",
+        f"[{section}]\nunknown_option = true",
+    )
+    result = _validate(project)
+    assert result.returncode == 1
+    assert f"[{section}]" in result.stderr and "unknown_option" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "diagnostic"),
+    (
+        ("schema = 1", "schema = true", "schema must be 1"),
+        ('quality = "standard"', "quality = []", "quality must be"),
+        ('scope_reference = ""', "scope_reference = true", "scope_reference must be a string"),
+        ("categories = []", "categories = false", "[docstrings].categories"),
+        ("plugins = []", "plugins = false", "[testing].plugins"),
+        ("function_lines = 60", "function_lines = true", "[review].function_lines"),
+    ),
+)
+def test_policy_wrong_types_fail(render, original: str, replacement: str, diagnostic: str) -> None:
+    project = render()
+    _replace(project / ".ai-python/policy.toml", original, replacement)
+    result = _validate(project)
+    assert result.returncode == 1
+    assert diagnostic in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "declaration", ('"ruff"', '"ruff==0.17.5"', "\"ruff==0.17.6; os_name == 'posix'\"")
+)
+def test_reserved_tool_requires_unconditional_exact_pin(render, declaration: str) -> None:
+    project = render()
+    valid = _validate(project)
+    assert valid.returncode == 0, valid.stderr
+    _replace(project / "pyproject.toml", '"ruff==0.17.6"', declaration)
+    invalid = _validate(project)
+    assert invalid.returncode == 1
+    assert "ruff==0.17.6" in invalid.stderr
+
+
+def test_optional_policy_fields_and_open_native_names_are_accepted(render) -> None:
+    project = render()
+    policy = project / ".ai-python/policy.toml"
+    _replace(policy, 'scope_reference = ""\n', "")
+    _replace(policy, "function_lines = 60\n", "")
+    _replace(policy, "verify_groups = []", 'verify_groups = ["project-tools"]')
+    _replace(policy, "verify_extras = []", 'verify_extras = ["other-feature"]')
+    manifest = project / "pyproject.toml"
+    _replace(manifest, "dev = []", "dev = []\nproject-tools = []")
+    with manifest.open("a", encoding="utf-8") as file:
+        file.write("\n[project.optional-dependencies]\nother-feature = []\n")
+    result = _validate(project)
+    assert result.returncode == 0, result.stderr
+
+
+def test_overriding_verification_tool_sources_fails(render) -> None:
+    project = render()
+    manifest = project / "pyproject.toml"
+    with manifest.open("a", encoding="utf-8") as file:
+        file.write('\n[tool.uv.sources]\nruff = { path = "../other-ruff" }\n')
+    result = _validate(project)
+    assert result.returncode == 1
+    assert "tool.uv.sources may not redirect verification tool 'ruff'" in result.stderr

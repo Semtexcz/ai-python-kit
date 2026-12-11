@@ -74,10 +74,21 @@ check mode="offline":
 
     begin config
     adapter validate
+    JUST_DETAILS="$({{ quote(just_executable()) }} --version)"
+    if [[ "${JUST_DETAILS}" != "just 1.59.0" ]]; then
+        echo "error: verification requires just 1.59.0; found ${JUST_DETAILS}" >&2
+        false
+    fi
+    UV_DETAILS="$(uv --version)"
+    if [[ "${UV_DETAILS}" != "uv 0.13.9" && "${UV_DETAILS}" != "uv 0.13.9 "* ]]; then
+        echo "error: verification requires uv 0.13.9; found ${UV_DETAILS}" >&2
+        false
+    fi
     uv lock --check --offline
     SYNC_TEXT="$(adapter sync-args)"
     load_array SYNC_ARGS "${SYNC_TEXT}"
     uv sync --locked --offline --no-default-groups "${SYNC_ARGS[@]}"
+    adapter_env verification-versions
     echo "PASS config"
 
     begin format
@@ -135,7 +146,11 @@ check mode="offline":
     echo "PASS dependencies"
 
     begin secrets
-    command -v gitleaks >/dev/null 2>&1
+    GITLEAKS_DETAILS="$(gitleaks version)"
+    if [[ "${GITLEAKS_DETAILS}" != "8.30.1" ]]; then
+        echo "error: verification requires Gitleaks 8.30.1; found ${GITLEAKS_DETAILS}" >&2
+        false
+    fi
     gitleaks dir . \
         --redact=100 \
         --config .ai-python/config/gitleaks.toml \

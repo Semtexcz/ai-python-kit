@@ -24,27 +24,26 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
 POLICY_PATH = Path(".ai-python/policy.toml")
 CONFIG_DIR = Path(".ai-python/config")
 RESERVED_GROUP = "ai-python-kit"
-EXPECTED_VERIFICATION_TOOLS = frozenset(
-    {
-        "coverage",
-        "deptry",
-        "flake8",
-        "import-linter",
-        "mypy",
-        "packaging",
-        "pip-audit",
-        "pydoclint",
-        "pytest",
-        "pytest-socket",
-        "ruff",
-    }
-)
+VERIFICATION_TOOL_PINS = {
+    "coverage": "7.17.5",
+    "deptry": "0.25.1",
+    "flake8": "7.5.0",
+    "import-linter": "2.17",
+    "mypy": "2.4.1",
+    "packaging": "26.4",
+    "pip-audit": "2.10.1",
+    "pydoclint": "0.12.0",
+    "pytest": "9.2.0",
+    "pytest-socket": "0.8.1",
+    "ruff": "0.17.6",
+}
 PROFILES = frozenset(
     {
         "library",
@@ -84,6 +83,20 @@ POLICY_KEYS = frozenset(
         "exceptions",
     }
 )
+POLICY_SECTION_KEYS = {
+    "project": {"package", "source", "tests", "verify_groups", "verify_extras"},
+    "architecture": {"style", "reference", "graph"},
+    "dependencies": {
+        "runtime",
+        "development",
+        "approve_runtime_additions",
+        "approve_development_additions",
+    },
+    "typing": {"annotation_scope", "scope_reference"},
+    "docstrings": {"format", "scope", "public_detail", "private_detail", "language", "categories"},
+    "testing": {"categories", "plugins"},
+    "review": {"function_lines", "module_lines"},
+}
 EXCEPTION_KEYS = frozenset(
     {
         "id",
@@ -201,8 +214,11 @@ def _add(problems: list[str], message: str) -> None:
 def _require_table(data: dict[str, Any], key: str, problems: list[str]) -> dict[str, Any]:
     value = data.get(key)
     if not isinstance(value, dict):
-        _add(problems, f"policy: missing [{key}] table")
+        _add(problems, f"policy: missing [{key}] table or value is not a table")
         return {}
+    unknown = value.keys() - POLICY_SECTION_KEYS[key]
+    if unknown:
+        _add(problems, f"policy: [{key}] has unknown keys: {', '.join(sorted(unknown))}")
     return value
 
 
@@ -404,8 +420,6 @@ def _validate_architecture(
     problems: list[str],
 ) -> None:
     architecture = _require_table(policy.data, "architecture", problems)
-    if not architecture:
-        return
     _require_keys(architecture, "architecture", ("style", "reference", "graph"), problems)
     _enum(architecture, "architecture", "style", ARCHITECTURE_STYLES, problems)
     _enum(architecture, "architecture", "graph", GRAPH_MODES, problems)
@@ -456,8 +470,6 @@ def _validate_architecture(
 
 def _validate_project(root: Path, policy: Policy, problems: list[str]) -> dict[str, Any]:
     project = _require_table(policy.data, "project", problems)
-    if not project:
-        return project
     _require_keys(
         project,
         "project",
@@ -492,6 +504,7 @@ def _validate_project(root: Path, policy: Policy, problems: list[str]) -> dict[s
     extras = _table(project_table, "optional-dependencies")
     _validate_verify_targets(project, groups, extras, problems)
     _validate_reserved_group(groups, problems)
+    _validate_verification_sources(pyproject, problems)
     return project
 
 
@@ -524,26 +537,72 @@ def _validate_reserved_group(groups: dict[str, Any], problems: list[str]) -> Non
     if not isinstance(entries, list) or not all(isinstance(entry, str) for entry in entries):
         _add(problems, f"policy: reserved group '{RESERVED_GROUP}' must be a string list")
         return
-    names = [_normalized_name(re.split(r"[<>=!~ ;\[]", entry)[0]) for entry in entries]
+    names = [_requirement_name(entry) for entry in entries]
     if len(set(names)) != len(names):
         _add(problems, f"policy: reserved group '{RESERVED_GROUP}' has duplicates")
-    if set(names) == EXPECTED_VERIFICATION_TOOLS:
-        return
-    extra_tools = sorted(set(names) - EXPECTED_VERIFICATION_TOOLS)
-    missing_tools = sorted(EXPECTED_VERIFICATION_TOOLS - set(names))
-    _add(
-        problems,
-        f"policy: reserved group '{RESERVED_GROUP}' must contain the exact "
-        "verification tool set"
-        + (f"; unexpected: {', '.join(extra_tools)}" if extra_tools else "")
-        + (f"; missing: {', '.join(missing_tools)}" if missing_tools else ""),
-    )
+    _validate_verification_inventory(set(names), problems)
+    for name, entry in zip(names, entries, strict=True):
+        expected = VERIFICATION_TOOL_PINS.get(name)
+        if expected is not None and not _matches_pin(entry, expected):
+            _add(
+                problems, f"policy: reserved group '{RESERVED_GROUP}' requires '{name}=={expected}'"
+            )
+
+
+def _requirement_name(entry: str) -> str:
+    matched = re.match(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", entry.strip())
+    return _normalized_name(matched[0]) if matched else ""
+
+
+def _matches_pin(entry: str, expected: str) -> bool:
+    return re.fullmatch(r"[a-zA-Z0-9_.-]+\s*==\s*" + re.escape(expected), entry.strip()) is not None
+
+
+def _validate_verification_inventory(names: set[str], problems: list[str]) -> None:
+    extra_tools = sorted(names - VERIFICATION_TOOL_PINS.keys())
+    missing_tools = sorted(VERIFICATION_TOOL_PINS.keys() - names)
+    if extra_tools or missing_tools:
+        _add(
+            problems,
+            f"policy: reserved group '{RESERVED_GROUP}' must contain the exact "
+            "verification tool set"
+            + (f"; unexpected: {', '.join(extra_tools)}" if extra_tools else "")
+            + (f"; missing: {', '.join(missing_tools)}" if missing_tools else ""),
+        )
+
+
+def _validate_verification_sources(pyproject: dict[str, Any], problems: list[str]) -> None:
+    uv = _table(_table(pyproject, "tool"), "uv")
+    sources = _table(uv, "sources")
+    for name in sorted(sources):
+        if _normalized_name(name) in VERIFICATION_TOOL_PINS:
+            _add(problems, f"policy: tool.uv.sources may not redirect verification tool '{name}'")
+    overrides = uv.get("override-dependencies", [])
+    if isinstance(overrides, list):
+        for entry in overrides:
+            if isinstance(entry, str) and _requirement_name(entry) in VERIFICATION_TOOL_PINS:
+                name = _requirement_name(entry)
+                _add(problems, f"policy: tool.uv.override-dependencies may not override '{name}'")
+
+
+def verification_version_problems() -> list[str]:
+    """Check exact installed distributions in the selected uv environment."""
+    problems: list[str] = []
+    for name, expected in VERIFICATION_TOOL_PINS.items():
+        try:
+            actual = version(name)
+        except PackageNotFoundError:
+            _add(problems, f"verification environment: '{name}=={expected}' is not installed")
+        else:
+            if actual != expected:
+                _add(
+                    problems, f"verification environment: '{name}' is {actual}; expected {expected}"
+                )
+    return problems
 
 
 def _validate_dependencies_table(policy: Policy, problems: list[str]) -> None:
     dependencies = _require_table(policy.data, "dependencies", problems)
-    if not dependencies:
-        return
     _enum(dependencies, "dependencies", "runtime", DEPENDENCY_MODES, problems)
     _enum(dependencies, "dependencies", "development", DEPENDENCY_MODES, problems)
     for key in ("approve_runtime_additions", "approve_development_additions"):
@@ -553,13 +612,14 @@ def _validate_dependencies_table(policy: Policy, problems: list[str]) -> None:
 
 def _validate_typing_table(policy: Policy, problems: list[str]) -> None:
     typing = _require_table(policy.data, "typing", problems)
-    if not typing:
-        return
     _enum(typing, "typing", "annotation_scope", ANNOTATION_SCOPES, problems)
+    reference = typing.get("scope_reference", "")
+    if not isinstance(reference, str):
+        _add(problems, "policy: [typing].scope_reference must be a string")
+        return
     if typing.get("annotation_scope") != "custom":
         return
-    reference = typing.get("scope_reference")
-    if not isinstance(reference, str) or not reference.strip():
+    if not reference.strip():
         _add(problems, "policy: custom typing scope requires scope_reference")
         return
     path = _repo_path(policy.root, reference)
@@ -569,8 +629,6 @@ def _validate_typing_table(policy: Policy, problems: list[str]) -> None:
 
 def _validate_docstring_table(policy: Policy, problems: list[str]) -> None:
     docstrings = _require_table(policy.data, "docstrings", problems)
-    if not docstrings:
-        return
     _enum(docstrings, "docstrings", "format", DOCSTRING_FORMATS, problems)
     _enum(docstrings, "docstrings", "scope", DOCSTRING_SCOPES, problems)
     _enum(docstrings, "docstrings", "public_detail", DOCSTRING_DETAILS, problems)
@@ -578,9 +636,12 @@ def _validate_docstring_table(policy: Policy, problems: list[str]) -> None:
     language = docstrings.get("language")
     if not isinstance(language, str) or not language.strip():
         _add(problems, "policy: [docstrings].language must be a non-empty string")
-    if docstrings.get("scope") != "custom":
+    custom = docstrings.get("scope") == "custom"
+    if not custom and "categories" not in docstrings:
         return
-    categories = _string_list(docstrings, "docstrings", "categories", problems)
+    categories = _string_list(
+        docstrings, "docstrings", "categories", problems, allow_empty=not custom
+    )
     unknown = set(categories) - DOCSTRING_CATEGORIES
     if unknown:
         _add(
@@ -591,8 +652,6 @@ def _validate_docstring_table(policy: Policy, problems: list[str]) -> None:
 
 def _validate_testing_table(policy: Policy, problems: list[str]) -> None:
     testing = _require_table(policy.data, "testing", problems)
-    if not testing:
-        return
     categories = _string_list(testing, "testing", "categories", problems)
     unknown = set(categories) - TEST_CATEGORIES
     if unknown:
@@ -606,9 +665,11 @@ def _validate_testing_table(policy: Policy, problems: list[str]) -> None:
 
 
 def _validate_review_table(policy: Policy, problems: list[str]) -> None:
+    if "review" not in policy.data:
+        return
     review = _require_table(policy.data, "review", problems)
-    for key in ("function_lines", "module_lines"):
-        value = review.get(key)
+    for key in sorted(review.keys() & POLICY_SECTION_KEYS["review"]):
+        value = review[key]
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             _add(problems, f"policy: [review].{key} must be a positive integer")
 
@@ -625,7 +686,7 @@ def _validate_policy_header(data: dict[str, Any], problems: list[str]) -> None:
     unknown = set(data) - POLICY_KEYS
     if unknown:
         _add(problems, f"policy: unknown keys: {', '.join(sorted(unknown))}")
-    if data.get("schema") != 1:
+    if type(data.get("schema")) is not int or data["schema"] != 1:
         _add(problems, "policy: schema must be 1")
     profiles = data.get("profiles")
     if not isinstance(profiles, list) or not all(isinstance(profile, str) for profile in profiles):
@@ -641,7 +702,8 @@ def _validate_policy_header(data: dict[str, Any], problems: list[str]) -> None:
                 problems,
                 "policy: unsupported profiles: " + ", ".join(sorted(unsupported)),
             )
-    if data.get("quality") not in QUALITY_LEVELS:
+    quality = data.get("quality")
+    if not isinstance(quality, str) or quality not in QUALITY_LEVELS:
         _add(problems, "policy: quality must be minimal, standard, or strict")
 
 
@@ -1310,6 +1372,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("validate", help="Validate policy and native references.")
+    subcommands.add_parser("verification-versions", help="Check installed verification versions.")
     subcommands.add_parser("dependencies", help="Check direct dependency policy.")
     subcommands.add_parser("docstrings", help="Check mandatory docstring presence.")
     subcommands.add_parser("pytest-selector", help="Print the pytest marker selector.")
@@ -1386,7 +1449,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
-        if args.command in REPORT_COMMANDS:
+        if args.command == "verification-versions":
+            problems = verification_version_problems()
+        elif args.command in REPORT_COMMANDS:
             problems = _report_command(args, root)
         else:
             loaded = load_policy(root)
