@@ -28,6 +28,14 @@ _exclude:
   - "{% if architecture_resolved == 'layered' or not profile_cli %}src/{{ package_path }}/cli.py{% endif %}"
   - "{% if not profile_cli %}src/{{ package_path }}/presentation/cli.py{% endif %}"
   - "{% if not profile_cli %}tests/test_cli.py{% endif %}"
+  # Initialization and adoption seeds become project-owned at promotion.
+  - |
+    {% if _copier_operation == 'update' %}
+    **
+    !/.ai-python/kit
+    !/.ai-python/kit/**
+    !/.copier-answers.ai-python-kit.yml
+    {% endif %}
 
 display_name:
   type: str

@@ -95,24 +95,193 @@ Run the check locally and on a pilot CI branch before marking adoption complete.
 
 ## Update
 
-Use one active installation. Require a clean Git checkpoint, reviewed release notes, a validated template source and lineage, and a compatible policy schema.
+Use Copier 9.19.1 in a disposable Git worktree. Only files under
+`.ai-python/kit/` and the Python answers file can enter the automatic update.
+Project-owned seed changes can be reviewed in a separate consumer change.
 
-```sh
-copier update --answers-file .copier-answers.ai-python-kit.yml \
-  --vcs-ref v0.2.0 --conflict rej --skip-answered
+Use an ordinary Git checkout with a clean tracked index and worktree, no Git
+operation in progress, and exclusive write access during checkpoint checks and
+promotion. Keep local changes in a reviewed checkpoint first. Untracked and
+ignored files outside the reserved paths can stay. Use a reviewed, immutable
+source ref and a source checkout with both the adopted and target revisions.
+Copier reads the existing source identity from the answers file. For an offline
+update, that identity must already refer to the available local source. Review
+both revisions and release notes before proceeding. Use the same interpreter as
+Copier for YAML parsing.
+
+Run the following blocks in order in one Bash session from the consumer root.
+Stop when a command refuses. The blocks marked `update-step` are exercised
+directly by the maintainer regression.
+
+### Capture and stage
+
+Set `SOURCE_ID` to the approved Copier source (the exact `_src_path`),
+`SOURCE_CHECKOUT` to its reviewed local Git checkout, `ADOPTED_REVISION` and
+`TARGET_REVISION` to the full old and new source commit IDs, `CREATION_MODE` to
+the original `init` or `adopt`, and `COPIER_PYTHON` to the absolute path of
+the interpreter that has pinned Copier installed. The target must descend from
+the adopted revision. Use a fresh clone of the template source when inspecting
+an unfamiliar lineage.
+
+```bash
+# update-step: stage
+set -euo pipefail
+
+refuse() { printf 'Python Kit update refused: %s\n' "$*" >&2; exit 1; }
+consumer=$(git rev-parse --show-toplevel)
+cd "$consumer"
+checkpoint=$(git rev-parse HEAD)
+branch=$(git symbolic-ref --quiet HEAD || :)
+kit=.ai-python/kit
+answers=.copier-answers.ai-python-kit.yml
+other_paths=(. ":(top,exclude,literal)$kit" ":(top,exclude,literal)$answers")
+
+check_checkpoint() {
+    [[ $(git rev-parse HEAD) == "$checkpoint" &&
+       $(git symbolic-ref --quiet HEAD || :) == "$branch" ]] ||
+        refuse 'consumer HEAD or branch changed. Start from a new checkpoint.'
+    local state
+    for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
+        [[ ! -e $(git rev-parse --git-path "$state") ]] ||
+            refuse "finish the current Git operation ($state) first."
+    done
+    [[ -z $(git status --porcelain=v1 --untracked-files=no) ]] ||
+        refuse 'tracked changes exist. Commit or resolve them before updating.'
+    check_reserved
+    local extras
+    extras=$(git status --porcelain=v1 --untracked-files=all --ignored -- "$kit" "$answers")
+    [[ -z $extras ]] || refuse "untracked or ignored reserved-path collision: $extras"
+}
+
+check_reserved() {
+    [[ ! -L .ai-python && -d $kit && ! -L $kit && -f $answers && ! -L $answers ]] ||
+        refuse 'expected a real kit directory and regular Python answers file.'
+    local special
+    special=$(find "$kit" ! -type d ! -type f -print)
+    [[ -z $special ]] || refuse "non-regular reserved path: $special"
+    git ls-files --error-unmatch -- "$answers" >/dev/null ||
+        refuse 'the Python answers file must be tracked.'
+    [[ -n $(git ls-files -- "$kit") ]] || refuse 'the installed kit must be tracked.'
+    local index_entries
+    index_entries=$(git ls-files -v -- "$kit" "$answers")
+    if grep -qv '^H ' <<< "$index_entries"; then
+        refuse 'clear hidden or unmerged index entries in the reserved paths.'
+    fi
+}
+
+check_lineage() {
+    "$COPIER_PYTHON" - "$answers" "$SOURCE_ID" "$SOURCE_CHECKOUT" "$CREATION_MODE" "$1" <<'PY'
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+answers, source, checkout, mode, revision = sys.argv[1:]
+try:
+    record = yaml.safe_load(Path(answers).read_bytes())
+    if not isinstance(record, dict) or record.get("_src_path") != source:
+        raise ValueError("the Python answers source differs from the approved source")
+    if mode not in ("init", "adopt") or record.get("creation_mode") != mode:
+        raise ValueError("the recorded creation mode differs from the approved lineage")
+    recorded = record.get("_commit")
+    if not isinstance(recorded, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+/\-]*", recorded):
+        raise ValueError("the Python answers file has no valid recorded ref")
+    resolved = subprocess.check_output(
+        ["git", "-C", checkout, "rev-parse", "--verify", "--end-of-options", recorded + "^{commit}"],
+        text=True,
+    ).strip()
+    if resolved != revision:
+        raise ValueError(f"the Python answers revision is {resolved}, expected {revision}")
+except (OSError, ValueError, yaml.YAMLError, subprocess.CalledProcessError) as error:
+    sys.exit(f"Python Kit update refused: {error}. Check the original lineage and reviewed commits.")
+PY
+}
+
+check_checkpoint
+check_lineage "${ADOPTED_REVISION:?set the full adopted commit}"
+[[ $(git -C "$SOURCE_CHECKOUT" rev-parse --verify --end-of-options "${TARGET_REVISION:?}^{commit}") == "$TARGET_REVISION" &&
+   $TARGET_REVISION != "$ADOPTED_REVISION" ]] ||
+    refuse 'select a different, full target commit ID.'
+git -C "$SOURCE_CHECKOUT" merge-base --is-ancestor "$ADOPTED_REVISION" "$TARGET_REVISION" ||
+    refuse 'the target must descend from the adopted source revision.'
+
+scratch=$(mktemp -d)
+stage=$scratch/project
+git -c core.hooksPath=/dev/null worktree add --detach "$stage" "$checkpoint"
+cd "$stage"
+"$COPIER_PYTHON" -m copier update --answers-file "$answers" \
+    --vcs-ref "$TARGET_REVISION" --conflict rej --skip-answered \
+    --exclude '**' --exclude '!/.ai-python/kit' --exclude '!/.ai-python/kit/**' \
+    --exclude '!/.copier-answers.ai-python-kit.yml'
 ```
 
-Then inspect:
+### Review the exact candidate
 
-```sh
-git status --short
-git diff
-find . -name '*.rej' -print
+```bash
+# update-step: review
+check_reserved
+check_lineage "$TARGET_REVISION"
+rejects=$(find . -name '*.rej' -print)
+[[ -z $rejects ]] || refuse "resolve Copier rejects in staging: $rejects"
+[[ -z $(git ls-files --unmerged) ]] || refuse 'resolve unmerged paths in staging.'
+git diff --quiet -- "${other_paths[@]}" &&
+    git diff --cached --quiet "$checkpoint" -- "${other_paths[@]}" ||
+    refuse 'unexpected project-owned changes in staging. Inspect the complete diff.'
+extras=$(git ls-files --others --exclude-standard -- "${other_paths[@]}")
+ignored=$(git ls-files --others --ignored --exclude-standard)
+[[ -z $extras && -z $ignored ]] ||
+    refuse "unexpected untracked or ignored output in staging: $extras $ignored"
+git add -A -- "$kit" "$answers"
+if git grep --cached -I -n -E '^(<<<<<<< |>>>>>>> )' -- "$kit" "$answers"; then
+    refuse 'resolve conflict markers in staging.'
+else
+    [[ $? == 1 ]] || refuse 'could not inspect staged paths for conflict markers.'
+fi
+reviewed_tree=$(git write-tree)
+git diff --cached --no-renames --binary "$checkpoint"
 ```
 
-Copier manages the overlay and answers. Project-owned source, tests, README, root instructions, CI, and native project choices stay outside the managed overlay. Treat overlap in a managed file as an explicit maintainer merge. A `.rej` file or conflict marker stops acceptance. Review optional seed changes as suggestions and apply native setting or dependency migrations explicitly.
+Review this exact tree, including adds, removals, types, modes and the updated
+answers. Run `just --justfile .ai-python/kit/justfile --working-directory . check`
+in staging with the prepared tools and cache. Resolve disagreements and rerun
+review and verification before approval. An incompatible schema, a stale
+policy/gate combination, unexpected changes or failed verification stops the
+update. The live consumer has not been changed.
 
-An incompatible policy schema, changed reserved path, stale policy/gate combination, or incomplete merge stops acceptance. Run the same `check` used locally and in CI before merge.
+### Commit and promote after approval
+
+```bash
+# update-step: promote
+[[ $(git rev-parse HEAD) == "$checkpoint" && $(git write-tree) == "$reviewed_tree" ]] &&
+    git diff --quiet && [[ -z $(git ls-files --others --exclude-standard) ]] ||
+    refuse 'the staged checkpoint or reviewed files changed. Repeat candidate review.'
+git -c core.hooksPath=/dev/null commit -m "Update Python Kit to $TARGET_REVISION"
+candidate=$(git rev-parse HEAD)
+[[ $(git rev-list --parents -n 1 "$candidate") == "$candidate $checkpoint" &&
+   $(git rev-parse "$candidate^{tree}") == "$reviewed_tree" ]] ||
+    refuse 'candidate differs from the reviewed tree or checkpoint.'
+git diff --quiet "$checkpoint" "$candidate" -- "${other_paths[@]}" ||
+    refuse 'candidate contains a project-owned change.'
+
+cd "$consumer"
+check_checkpoint
+git diff --no-renames --name-only --diff-filter=A -z "$checkpoint" "$candidate" > "$scratch/added"
+while IFS= read -r -d '' path; do
+    [[ ! -e $path && ! -L $path ]] || refuse "new path collides with existing data: $path"
+done < "$scratch/added"
+git -c core.hooksPath=/dev/null merge --ff-only --no-overwrite-ignore --no-autostash "$candidate"
+[[ $(git rev-parse HEAD) == "$candidate" && -z $(git status --porcelain=v1 --untracked-files=no) ]] ||
+    refuse 'promotion needs inspection. Record HEAD, status and index before recovery.'
+```
+
+After a successful promotion, remove the disposable worktree with
+`git worktree remove --force "$stage"` and remove its scratch files.
+On refusal, retain staging for inspection or discard only that disposable
+worktree. If promotion is interrupted, record the actual live commit, branch,
+index and status before any recovery decision. Recovery requires separate
+review of the affected paths.
 
 ## Rollback
 
