@@ -38,6 +38,17 @@ Each milestone has an observable outcome and exit evidence. The maintainer autho
 - **Exit evidence** · All shipped skills pass metadata validation and provenance checks. Maintainer review finds effective policy precedence and a manual discovery path. Positive and negative scenario walkthroughs demonstrate A13 and A14 boundaries.
 - **Non-goals** · Skill manager, host-specific duplicate distribution, model benchmarks, or agent-dependent acceptance tests.
 
+## PY-M2.5B — Python Kit decomposition
+
+- **Authority** · The maintainer authorized Alternative C and the scoped Copier ownership repair on 2026-12-11. The [current migration plan](m2.5-migration-plan.md) reconciles F14 and records the approved Engineering Kit export.
+- **Outcome** · The Python Kit works offline with its exact static export, preserves Python-native behavior, and updates only its managed paths from both existing lineages.
+- **Exit evidence** · Compare applicable canonical checks before and after the migration, map retained obligations, and verify export integrity, local routes, skills and staged ownership with deterministic fixtures. See the [PY-M2.5B implementation evidence](m2.5b-report.md).
+
+## PY-M2.5C — Composition verification
+
+- **Scope** · Exercise [C01–C07](m2.5-migration-plan.md#composition-acceptance-criteria) against Alternative C, including independent lineages and the legacy Dev Kit overlay negative.
+- **Entry** · Begin as a separate milestone after PY-M2.5B review and maintainer authorization.
+
 ## M3 — Independent acceptance and release preparation
 
 - **Status** · Not started. M1/M2 stop before independent review and release work.

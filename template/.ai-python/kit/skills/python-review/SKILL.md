@@ -5,7 +5,7 @@ description: Review a concrete Python diff independently of its author, checking
 
 # Python review
 
-Review the actual diff and evidence, not the author's summary. Use the [review checklist](../../references/review-checklist.md) as the coverage map.
+Apply [ENG-REV-01](../../engineering/requirements.md#eng-rev-01) and use the [engineering review workflow](../../engineering/skills/engineering-review/SKILL.md) when helpful. The [Python checklist](../../references/review-checklist.md) adds language and gate coverage.
 
 ## Workflow
 
@@ -17,13 +17,12 @@ Review the actual diff and evidence, not the author's summary. Use the [review c
    just --justfile .ai-python/kit/justfile --working-directory . check
    ```
 
-4. Verify that tests are behavioral, deterministic, and independent of the implementation. Check that a regression test fails on the parent revision.
-5. Check architecture direction, dependency justification, typing suppressions, docstring accuracy, input validation, secret handling, and error behavior.
-6. Distinguish observed violations, recommendations, accepted exceptions, and unknowns.
+4. Verify pytest scope and regression evidence on the parent revision. For Python API and CLI changes, trace caller behavior, types and docstrings together.
+5. Check package direction, uv and deptry evidence, suppressions, validation and redacted security results with the Python checklist.
 
 ## Report
 
-Name the reviewer and reviewed revision, inspected files, commands actually run, findings with severity, path, evidence, and remedy, disposition, and remaining gaps. Follow the [evidence format](../../references/evidence.md).
+Use the shared review findings format and attach the [Python evidence](../../references/evidence.md) for the actual revision. Include disposition and remaining gaps.
 
 Do not approve your own change, authenticate an approval, or claim a stage passed without output. A structurally valid exception does not prove authorization; see [exceptions](../../references/exceptions.md).
 

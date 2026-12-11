@@ -29,12 +29,7 @@ just --justfile .ai-python/kit/justfile --working-directory . validate
 
 ## Outcomes
 
-- **Passed**: the stage ran and met its contract.
-- **Failed**: a violation, setup error, or execution error.
-- **Skipped**: an explicit mode or applicability decision with a reason.
-- **Not executed**: pending after a failure, cancellation, or lost evidence.
-
-Never infer a pass from absent output. Return a nonzero exit code when a required check fails. Do not bypass a missing executable, stale lock, missing plugin, or unavailable provider by editing the recipe.
+Apply [ENG-EVID-01](../../engineering/requirements.md#eng-evid-01). Use the actual stage exit code and report a missing required stage as not executed. The recipe returns nonzero on required failure. Do not bypass a missing executable, stale lock, missing plugin, or unavailable provider by editing the recipe.
 
 ## Report
 

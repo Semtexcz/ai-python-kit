@@ -1,11 +1,20 @@
-## AI Python Kit routing
+# Adoption proposal for project instructions
 
-Append this block to the existing project instructions after reviewing it. Keep the existing text.
+Merge the block below into the project root instructions after review.
 
 ## Python engineering workflow
 
-Project policy is `.ai-python/policy.toml`; native configuration is under `.ai-python/config/`. Run the unified check before reporting completion:
+Follow the project instructions, [Python policy](.ai-python/policy.toml), and
+native configuration. Apply the local [engineering requirements](.ai-python/kit/engineering/requirements.md),
+[Python policy map](.ai-python/kit/references/engineering-policy.md), and
+[guardrails](.ai-python/kit/references/guardrails.md) on every applicable task.
+Stay within authorized scope, preserve gates and tests, and refer exceptions to
+the named human approver. Raise conflicts in authority or applicability.
+
+Run the unified check before reporting completion:
 
     just --justfile .ai-python/kit/justfile --working-directory . check
 
-Read the matching workflow skill under `.ai-python/kit/skills/` and the shared references under `.ai-python/kit/references/`. Do not weaken tests or gates, add broad suppressions, bypass typing, hide exceptions, add unauthorized dependencies, or expand scope. Policy exceptions require recorded human approval.
+Record [verification evidence](.ai-python/kit/references/evidence.md).
+See [skill discovery and manual opening](.ai-python/kit/README.md#skill-discovery)
+for focused workflows. Mandatory guidance applies with no skill activated.

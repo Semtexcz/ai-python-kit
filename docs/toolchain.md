@@ -33,7 +33,7 @@ The generated project pins the verification group exactly and lets `uv.lock` rec
 
 | Probe | Result |
 | --- | --- |
-| `copier copy --defaults`, then `copier update --vcs-ref TAG --conflict rej --skip-answered` between local tags | Renders, refreshes answers, preserves project-owned files, leaves a `.rej` on overlapping managed content. No Copier tasks are needed. |
+| `copier copy --defaults`, then `copier update --vcs-ref TAG --conflict rej --skip-answered` between local tags | Refreshes answers and surfaces a `.rej` on overlapping managed content. Use the [scoped staged update](lifecycle.md#update) for consumer ownership protection. No Copier tasks are needed. |
 | `copier copy -d creation_mode=adopt` | Renders overlay, policy, native config, bootstrap, and lineage only; root seed files are excluded. |
 | `uv lock --check --offline` and `uv sync --locked --offline --no-default-groups --group ai-python-kit` | Detects a stale or missing lock and replays a warmed cache without rewriting tracked files. |
 | `uv export --locked --no-default-groups --no-dev --no-emit-project --no-hashes --format requirements-txt` | Exports runtime and verification graphs for auditing. An empty runtime graph is valid for a project without runtime declarations. |

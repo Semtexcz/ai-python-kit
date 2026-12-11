@@ -44,7 +44,7 @@ This directory is the adoption proposal. The project keeps its existing source, 
    diff -ru .ai-python /path/to/project/.ai-python
    ```
 
-4. Copy only the kit-owned namespace and lineage file after review: `.ai-python/kit/`, `.ai-python/config/`, `.ai-python/policy.toml`, and `.copier-answers.ai-python-kit.yml`. Preserve other kit namespaces such as `.ai-docs/`.
+4. Copy the managed overlay and project-owned policy and configuration seeds after review: `.ai-python/kit/`, `.ai-python/config/`, `.ai-python/policy.toml`, and `.copier-answers.ai-python-kit.yml`. Preserve other kit namespaces such as `.ai-docs/`.
 5. Merge the root integration changes individually from `adopt/`:
    - append the routing block from `adopt/AGENTS-snippet.md` to the existing instructions;
    - add the `adopt/justfile` alias or let the consumer task runner call the same command;

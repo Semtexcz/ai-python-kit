@@ -12,6 +12,8 @@ import yaml
 from tests.support import KIT_ROOT, run
 
 SKILLS = KIT_ROOT / "template/.ai-python/kit/skills"
+ENGINEERING_SKILLS = SKILLS.parent / "engineering/skills"
+SHARED = {"engineering-review", "reviewing-code-modularity-skill", "systematic-debugging"}
 REQUIRED = {
     "python-implement",
     "python-review",
@@ -35,9 +37,13 @@ def _frontmatter(path: Path) -> dict[str, object]:
 def test_required_skills_exist_and_metadata_matches_directory() -> None:
     found = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
     assert found >= REQUIRED
-    for name in found:
-        data = _frontmatter(SKILLS / name / "SKILL.md")
-        assert data.get("name") == name
+    shared = {path.parent.name for path in ENGINEERING_SKILLS.glob("*/SKILL.md")}
+    assert shared == SHARED
+    assert found.isdisjoint(shared)
+
+    for path in (*SKILLS.glob("*/SKILL.md"), *ENGINEERING_SKILLS.glob("*/SKILL.md")):
+        data = _frontmatter(path)
+        assert data.get("name") == path.parent.name
         description = data.get("description")
         assert isinstance(description, str) and len(description.strip()) > 20
         assert len(str(description)) <= 1024
@@ -47,7 +53,7 @@ def test_skills_validate_with_pinned_upstream_reference() -> None:
     validator = shutil.which("skills-ref")
     if validator is None:
         pytest.skip("skills-ref is not installed; run the maintainer validation command")
-    for skill in sorted(SKILLS.glob("*/SKILL.md")):
+    for skill in sorted((*SKILLS.glob("*/SKILL.md"), *ENGINEERING_SKILLS.glob("*/SKILL.md"))):
         result = run([validator, "validate", skill.parent], cwd=KIT_ROOT)
         assert result.returncode == 0, result.stdout + result.stderr
 

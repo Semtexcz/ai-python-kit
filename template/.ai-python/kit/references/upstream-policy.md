@@ -4,6 +4,10 @@ The kit ships one reviewed upstream skill and links three others by pinned revis
 
 ## Precedence
 
+This page covers optional Python upstream skills. The
+[adopted engineering requirements](../engineering/requirements.md) and their
+provenance ship in the pinned Engineering Kit export.
+
 1. Project-owned `AGENTS.md` and `.ai-python/policy.toml`.
 2. Kit workflow skills and references in this directory.
 3. Reviewed upstream recommendations.

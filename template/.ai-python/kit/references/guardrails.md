@@ -2,25 +2,24 @@
 
 ## Prohibited agent behavior
 
-- Weakening tests, gates, or policy to make an incorrect implementation pass.
-- Broad lint suppressions, or typing bypasses with `Any`, casts, or ignores without a demonstrated boundary.
-- Hiding exceptions, suppressing failures, or reporting success without execution evidence.
-- Duplicate implementations, speculative abstractions, or scope expansion.
-- Unauthorized dependencies or architecture-contract violations.
-- Filler docstrings or test expectations derived from the implementation under test.
-- Low-value coverage inflation or flaky substitutes for real assertions.
-- Self-approved exceptions or self-authorized scope changes.
+Apply [ENG-GUARD-01](../engineering/requirements.md#eng-guard-01) on every
+change. Inspect existing behavior, stay within authorized scope, and raise a
+conflict before changing scope, gates, policy or architecture contracts.
+Keep Python docstrings substantive and use the configured scope and format.
+
+Use exact Ruff rule codes for suppressions and justify `Any`, casts and type
+ignores at a demonstrated boundary. Keep suppressions narrow and follow the
+[Python exception process](exceptions.md). Tests must expose real behavior.
+Default Python tests keep [deterministic isolation](engineering-policy.md#testing)
+and reruns must never conceal flakes.
 
 ## Division of evidence
 
-| Kind | What it can establish | Limits |
-| --- | --- | --- |
-| Deterministic validation | Selected rule violations, gate outcomes, exact exit codes | Only configured scope and recorded revision |
-| Semantic review | Intent, design fit, test quality, docstring accuracy, suppression scope | Needs a reviewer and inspected evidence |
-| Human approval | Authorization for an exception or acceptance | Cannot be proven by a structural record alone |
-
-An agent's description of its permissions does not establish authority. Approval authenticity and final acceptance stay with the maintainer. Structural validation can check an exception's shape, matching, dates, and references; it cannot authenticate the approver or prove that the decision covers the final content.
+Use the deterministic, semantic and human approval classes in the
+[engineering requirements](../engineering/requirements.md). The Python adapter
+validates exception shape, matching, dates and references. The maintainer
+authenticates approvals and accepts the exact applicable content.
 
 ## Reporting
 
-Cite affected behavior, policy, and verification results. Keep passed, failed, skipped, and not-executed outcomes distinct. Preserve pending evidence when a required check did not run.
+Cite affected behavior, policy and actual [verification evidence](evidence.md).

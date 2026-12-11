@@ -79,7 +79,14 @@ For all levels use Google format and English by default, isolated pytest, modula
 
 ### Update
 
-Use one active installation. Require a clean Git checkpoint on a throwaway or update branch, reviewed release notes, validated template source and lineage, and compatible policy schema. Use `copier update --answers-file .copier-answers.ai-python-kit.yml --vcs-ref TAG --conflict rej --skip-answered` from the root with the pinned Copier version. Inspect Git status and diff and look for reject files and conflict markers. Copier manages the overlay and answers only. Treat overlap in managed files as an explicit maintainer merge; keep supported customization in project-owned files. Review optional seed changes as suggestions and apply native setting or dependency migrations explicitly. An unsupported older/newer schema, changed reserved paths, stale policy/gate combination, or incomplete merge stops acceptance. Run the same verification and lifecycle checks before merge. Roll back by abandoning the update branch or reverting the update commit as a unit, including the lineage and any explicit config/lock changes.
+Follow the [staged update procedure](lifecycle.md#update). The automatic
+candidate is limited to `.ai-python/kit/**` and `.copier-answers.ai-python-kit.yml`.
+Require the reviewed source and lineage, a clean Git checkpoint, an exact
+candidate diff without conflicts, compatible project policy, and the same
+verification used locally and in CI. Project-owned changes require a separate
+consumer decision. Existing consumers complete the [routing migration](lifecycle.md#migrate-existing-project-routing)
+after owner review. Discard a rejected staged candidate or [stage a rollback](lifecycle.md#rollback)
+for a promoted update.
 
 ## Compatibility
 

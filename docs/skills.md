@@ -4,11 +4,17 @@ The kit uses the open [Agent Skills specification](https://agentskills.io/specif
 
 ## Discovery and precedence
 
-The canonical copy lives in `.ai-python/kit/skills/<name>/SKILL.md`. Each folder and frontmatter name match. Write a short description with triggering tasks. Keep workflow text in the entry and task-specific examples or sources in `references/`. Default to documentation-only skills. The maintainer acceptance suite validates structure with the pinned upstream `skills-ref validate` command, outside the consumer tool group. Validation covers the metadata shape. Content, licensing and trust need review. [Reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref). [Skill authoring guidance](https://learn.chatgpt.com/docs/build-skills).
+The canonical Python copy lives in `.ai-python/kit/skills/<name>/SKILL.md`.
+The three shared workflows are imported unchanged with the
+[Engineering Kit snapshot](../template/.ai-python/kit/engineering/README.md)
+and have their own `engineering/skills/` location inside the managed overlay. Each folder and frontmatter name match. Write a short description with triggering tasks. Keep workflow text in the entry and task-specific examples or sources in `references/`. Default to documentation-only skills. The maintainer acceptance suite validates structure with the pinned upstream `skills-ref validate` command, outside the consumer tool group. Validation covers the metadata shape. Content, licensing and trust need review. [Reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref). [Skill authoring guidance](https://learn.chatgpt.com/docs/build-skills).
 
-Generated root `AGENTS.md` identifies the authority, workflow entry point and mandatory guardrails. Adoption adds a reviewed routing block without removing existing instructions. Configure the host to search the canonical location when supported. For hosts that use a project discovery directory such as `.agents/skills`, opt in by linking individual directories where the host and platform support links. Never claim a discovered name without checking for collisions. If native discovery or links are unavailable, read the appropriate `SKILL.md` directly and follow the linked references. Avoid duplicate copies.
+Generated root `AGENTS.md` identifies the authority, workflow entry point and mandatory guardrails. Adoption adds a reviewed routing block without removing existing instructions. Configure the host to search the canonical location when supported. For hosts that use a project discovery directory such as `.agents/skills`, opt in by linking individual directories where the host and platform support links. Never claim a discovered name without checking for collisions. If native discovery or links are unavailable, read the appropriate `SKILL.md` directly and follow the linked references. Use the [embedded discovery and coexistence rules](../template/.ai-python/kit/README.md#skill-discovery) for shared skills.
 
-Authority flows from authorized project instructions and current adopted policy to the kit's workflow instructions, then to reviewed upstream recommendations. Raise incompatible project rules before acting. Mandatory gates and review requirements apply regardless of skill activation. Reuse the [engineering policies](policies.md) and [verification contract](verification.md) via links.
+Project instructions and adopted policy govern local choices. Apply the
+adopted shared requirements within their scope and the Python references for
+their realization. Skills guide task execution, and reviewed optional upstream
+recommendations remain advisory. Raise incompatible project rules before acting. Mandatory gates and review requirements apply regardless of skill activation. Reuse the [engineering policies](policies.md) and [verification contract](verification.md) via links.
 
 ## Kit workflows
 
@@ -25,9 +31,11 @@ Keep six small entries for distinct triggers. Share one review checklist for rev
 
 ## Mandatory guardrails
 
-Generated instructions require agents to inspect existing functionality, keep the change within authorized scope and follow architecture contracts. They prohibit weakening tests or gates to pass, broad suppressions, bypasses using `Any`, casts or ignores, suppressed failures, redundant implementations, speculative abstractions, unauthorized dependencies, and scope expansion. They also prohibit filler docstrings, test oracles derived from the implementation, low-value coverage inflation, flaky substitutes, and passing or completion claims without execution evidence. Cite affected behavior, policy and verification results when reporting completion.
-
-Tool configurations and deterministic fixtures catch selected rule violations. Semantic review examines intent, workarounds, test quality, suppression scope and evidence. Repository controls enforce maintainer review for policy changes. An agent's description of its permissions or successful checks does not establish authority.
+The generated root and adoption snippet route to
+[ENG-GUARD-01](../template/.ai-python/kit/engineering/requirements.md#eng-guard-01)
+and the [Python guardrails](../template/.ai-python/kit/references/guardrails.md).
+Both are reachable locally without skill activation. Repository controls
+enforce the existing maintainer review and exception rules below.
 
 ## Approvals and exceptions
 
