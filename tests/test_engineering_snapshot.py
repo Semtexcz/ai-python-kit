@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shutil
 import stat
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
 import pytest
 
-from tests.support import KIT_ROOT, copier_copy
+from tests.support import KIT_ROOT, copier_copy, run
 
 KIT = ".ai-python/kit"
 SOURCE = KIT_ROOT / "template" / KIT / "engineering"
@@ -55,20 +56,65 @@ def _paths_and_hashes(directory: Path) -> dict[str, str]:
     return entries
 
 
-def test_source_snapshot_matches_approved_manifest() -> None:
-    assert (SOURCE / "FORMAT").read_bytes() == b"1\n"
-    actual = _paths_and_hashes(SOURCE)
-    assert actual.pop("MANIFEST.sha256") == APPROVED_MANIFEST
+def _verify_approved_export(directory: Path) -> None:
+    assert (directory / "FORMAT").read_bytes() == b"1\n", "unsupported export format"
+    actual = _paths_and_hashes(directory)
+    manifest = directory / "MANIFEST.sha256"
+    assert actual.pop(manifest.name) == APPROVED_MANIFEST, "manifest digest is not approved"
 
     expected = {}
-    for line in (SOURCE / "MANIFEST.sha256").read_text(encoding="utf-8").splitlines():
+    for line in manifest.read_text(encoding="utf-8").splitlines():
         digest, name = line.split("  ", 1)
         path = PurePosixPath(name)
         assert not path.is_absolute() and ".." not in path.parts and str(path) == name
         assert name not in expected
         expected[name] = digest
-    assert actual == expected
+    assert actual.keys() == expected.keys(), "payload paths differ from the approved manifest"
+    mismatches = sorted(path for path in expected if actual[path] != expected[path])
+    assert not mismatches, f"payload bytes differ at: {', '.join(mismatches)}"
     assert {"README.md", "SOURCES.md", "THIRD_PARTY_NOTICES.md", "LICENSE"} <= actual.keys()
+
+
+def test_source_snapshot_matches_approved_manifest() -> None:
+    _verify_approved_export(SOURCE)
+
+
+@pytest.mark.parametrize(
+    ("case", "diagnostic"),
+    [
+        ("payload", "payload bytes differ at: requirements.md"),
+        ("manifest", "manifest digest is not approved"),
+        ("regenerated-manifest", "manifest digest is not approved"),
+        ("format", "unsupported export format"),
+    ],
+)
+def test_candidate_export_cannot_substitute_its_own_identity(
+    tmp_path: Path, case: str, diagnostic: str
+) -> None:
+    prior = _paths_and_hashes(SOURCE)
+    proposal = tmp_path / "engineering"
+    shutil.copytree(SOURCE, proposal)
+    if case in {"payload", "regenerated-manifest"}:
+        with (proposal / "requirements.md").open("a", encoding="utf-8") as handle:
+            handle.write("\nA divergent requirement.\n")
+    if case in {"manifest", "regenerated-manifest"}:
+        current = _paths_and_hashes(proposal)
+        manifest = proposal / "MANIFEST.sha256"
+        items = sorted((name, digest) for name, digest in current.items() if name != manifest.name)
+        if case == "manifest":
+            items.reverse()
+        manifest.write_text(
+            "".join(f"{digest}  {name}\n" for name, digest in items),
+            encoding="utf-8",
+        )
+        result = run(["sha256sum", "--strict", "--check", manifest.name], cwd=proposal)
+        assert result.returncode == 0, result.stdout + result.stderr
+    if case == "format":
+        (proposal / "FORMAT").write_bytes(b"2\n")
+
+    with pytest.raises(AssertionError, match=diagnostic):
+        _verify_approved_export(proposal)
+    assert _paths_and_hashes(SOURCE) == prior
 
 
 def _slug(heading: str) -> str:
@@ -86,9 +132,29 @@ def _check_routes(path: Path) -> set[tuple[Path, str]]:
         assert destination.exists(), f"{path}: broken path {link}"
         if target.fragment:
             headings = HEADING.findall(FENCE.sub("", destination.read_text(encoding="utf-8")))
-            assert target.fragment in {_slug(heading) for heading in headings}, (path, link)
+            assert target.fragment in {_slug(heading) for heading in headings}, (
+                f"{path}: broken anchor {link}"
+            )
         routes.add((destination, target.fragment))
     return routes
+
+
+def test_broken_mandatory_anchor_is_visible_before_activation(tmp_path: Path) -> None:
+    project = copier_copy(tmp_path / "project")
+    path = project / KIT / "references/engineering-policy.md"
+    original = path.read_text(encoding="utf-8")
+    assert (project / KIT / "engineering/requirements.md", "eng-arch-01") in _check_routes(path)
+
+    proposal = tmp_path / "proposed-kit"
+    shutil.copytree(project / KIT, proposal)
+    requirements = proposal / "engineering/requirements.md"
+    requirements.write_text(
+        requirements.read_text(encoding="utf-8").replace("## ENG-ARCH-01", "## Renamed")
+    )
+    with pytest.raises(AssertionError, match=r"broken anchor .*#eng-arch-01"):
+        _check_routes(proposal / "references/engineering-policy.md")
+    assert path.read_text(encoding="utf-8") == original
+    _verify_approved_export(project / KIT / "engineering")
 
 
 @pytest.mark.parametrize("mode", ["init", "adopt"])
