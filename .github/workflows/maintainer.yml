@@ -1,0 +1,94 @@
+name: Maintainer verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintainer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_PYTHON: "3.12.13"
+      UV_LINK_MODE: copy
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out the exact candidate and its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.9"
+          enable-cache: true
+
+      - name: Verify the source and install pinned tools
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          git cat-file -e 'e589afccd401abf399e196d1437f511e341d752c^{commit}'
+          uv python install "$UV_PYTHON"
+          uv sync --locked
+          uv tool install 'skills-ref @ git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref'
+          tools_dir="$RUNNER_TEMP/kit-bin"
+          mkdir -p "$tools_dir"
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSLo "$archive" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$tools_dir" gitleaks
+          printf '%s\n' "$GITHUB_WORKSPACE/.venv/bin" "$(uv tool dir --bin)" "$tools_dir" >> "$GITHUB_PATH"
+
+      - name: Provision rendered-project caches online
+        run: |
+          uv --version
+          uv run --locked --no-sync python --version
+          just --version
+          gitleaks version
+          skills-ref --version
+          just provision-rendered-tests
+
+      - name: Maintainer gate and embedded Engineering Kit identity
+        env:
+          UV_OFFLINE: "1"
+          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/maintainer.xml
+        run: just check
+
+      - name: Deterministic rendered-project regressions
+        env:
+          UV_OFFLINE: "1"
+        run: uv run --locked pytest -m 'e2e and not network' --junitxml="$RUNNER_TEMP/rendered.xml"
+
+      - name: Validate shipped Agent Skills
+        run: just validate-skills
+
+      - name: Confirm every selected test executed
+        env:
+          UV_OFFLINE: "1"
+        run: |
+          uv run --locked --no-sync python - "$RUNNER_TEMP/maintainer.xml" "$RUNNER_TEMP/rendered.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          for report in sys.argv[1:]:
+              cases = list(ET.parse(report).iter("testcase"))
+              if not cases:
+                  sys.exit(f"{report}: no tests executed")
+              skipped = [case.get("name") for case in cases if case.find("skipped") is not None]
+              if skipped:
+                  sys.exit(f"{report}: required tests skipped: {skipped}")
+              print(f"{report}: {len(cases)} tests executed")
+          PY

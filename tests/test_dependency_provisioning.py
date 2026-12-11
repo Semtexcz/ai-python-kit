@@ -23,7 +23,8 @@ def _workflow_provision(project: Path, relative: str) -> str:
     )
 
 
-def _select_dependencies(project: Path) -> None:
+def select_fixture_dependencies(project: Path) -> None:
+    """Add the selected group and extra used by the rendered verification tests."""
     policy = project / ".ai-python/policy.toml"
     policy.write_text(
         policy.read_text(encoding="utf-8")
@@ -71,7 +72,7 @@ def test_local_and_ci_provision_the_same_locked_groups_and_extras(render, tmp_pa
     local = render()
     ci_command = _workflow_provision(local, ".github/workflows/ci.yml")
     assert ci_command == f"{RECIPE} provision"
-    _select_dependencies(local)
+    select_fixture_dependencies(local)
     env = tool_env()
     lock = run(["uv", "lock"], cwd=local, env=env)
     assert lock.returncode == 0, lock.stderr
