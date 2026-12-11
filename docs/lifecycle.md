@@ -37,7 +37,7 @@ Then complete the proposal:
 
 ```sh
 uv lock
-uv sync --group ai-python-kit
+just --justfile .ai-python/kit/justfile --working-directory . provision
 just --justfile .ai-python/kit/justfile --working-directory . check
 ```
 
@@ -75,7 +75,9 @@ Integrate only the reserved overlay:
 - Preserve source, tests, README, root instructions, CI, and other kit namespaces such as `.ai-docs/`.
 - Append the routing block from `bootstrap/adopt/AGENTS-snippet.md` to existing instructions.
 - Add the root alias from `bootstrap/adopt/justfile` or call the same command from the consumer task runner.
-- Adapt `bootstrap/adopt/ci.yml` to the existing workflow and keep the same pins.
+- Review the rendered YAML at `bootstrap/adopt/ci.yml` and merge its Python
+  steps into the existing workflow. Preserve workflow ownership and use the
+  same pinned tools, provisioning command, and verification gate.
 - Create `docs/architecture.md` from `bootstrap/adopt/architecture.md` or point `[architecture].reference` at an existing document.
 - Add the reserved `ai-python-kit` group and explicit native configuration ownership to `pyproject.toml` in a separately reviewed change.
 - Preflight duplicate root Ruff, mypy, Flake8, pytest, coverage, Import Linter, and Gitleaks configuration. Redirect consumers to `.ai-python/config/` or the kit entry point before activation.
@@ -91,7 +93,9 @@ Record a narrow baseline instead of weakening the whole gate:
 - Keep active gates for unaffected code.
 - If a gate has no stable baseline, leave its full enforcement pending and mark the affected acceptance criteria unsatisfied. Do not report adoption complete.
 
-Run the check locally and on a pilot CI branch before marking adoption complete.
+Review the lock, provision the selected groups and extras, and run the
+[canonical check](verification.md#entry-point) locally and on a pilot CI
+branch before marking adoption complete.
 
 ## Update
 

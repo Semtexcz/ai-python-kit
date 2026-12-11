@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import shutil
 import subprocess
 import sys
@@ -28,12 +28,9 @@ from tests.support import (
 @pytest.fixture(scope="session")
 def adapter() -> object:
     """Load the shipped adapter as a module."""
-    spec = importlib.util.spec_from_file_location("ai_python_policy", ADAPTER_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(ADAPTER_PATH.parent))
+        yield importlib.import_module("ai_python_adapter.cli")
 
 
 @pytest.fixture
@@ -71,12 +68,12 @@ def baseline(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if lock.returncode != 0:
         raise AssertionError(f"uv lock failed:\n{lock.stdout}\n{lock.stderr}")
     sync = run(
-        ["uv", "sync", "--group", "ai-python-kit"],
+        [just, "--justfile", ".ai-python/kit/justfile", "--working-directory", ".", "provision"],
         cwd=destination,
         env=tool_env(),
     )
     if sync.returncode != 0:
-        raise AssertionError(f"uv sync failed:\n{sync.stdout}\n{sync.stderr}")
+        raise AssertionError(f"kit provisioning failed:\n{sync.stdout}\n{sync.stderr}")
     shutil.rmtree(destination / ".ai-python/.venv", ignore_errors=True)
     shutil.rmtree(destination / ".ai-python/cache", ignore_errors=True)
     return destination

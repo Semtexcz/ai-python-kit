@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -143,3 +144,26 @@ def test_custom_contract_mode_renders_a_runnable_seed(tmp_path: Path) -> None:
     result = _check(project)
     assert result.returncode == 0, result.stdout + result.stderr
     assert_stage(result, "architecture", "PASS")
+
+
+def test_hexagonal_cli_agrees_with_entry_point_and_module_map(tmp_path: Path) -> None:
+    project = _render(tmp_path, architecture_style="hexagonal", profile_cli="true")
+    architecture = (project / "docs/architecture.md").read_text(encoding="utf-8")
+    assert "`example.cli`" in architecture
+    assert "`example.adapters.cli`" not in architecture
+    metadata = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    ((command, entry_point),) = metadata["project"]["scripts"].items()
+    assert entry_point == "example.cli:main"
+    imports = (project / "src/example/cli.py").read_text(encoding="utf-8")
+    assert "from example.adapters.console import ConsolePresenter" in imports
+    assert "from example.application.use_case import greet" in imports
+    result = _check(project)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert_stage(result, "architecture", "PASS")
+    console = run(
+        ["uv", "run", "--no-sync", command, "World"],
+        cwd=project,
+        env=tool_env({"UV_PROJECT_ENVIRONMENT": ".ai-python/.venv"}),
+    )
+    assert console.returncode == 0, console.stderr
+    assert console.stdout == "Hello, World!\n"

@@ -10,9 +10,28 @@ From the project root, local users and CI invoke:
 just --justfile .ai-python/kit/justfile --working-directory . check
 ```
 
-The project can expose a root alias that delegates to this command. The default `check` uses a pinned interpreter and tool versions and sets `UV_PROJECT_ENVIRONMENT=.ai-python/.venv` for verification. Document the online sync that warms dependencies. Read schema and sync inputs with the pinned interpreter and standard library before activating project dependencies. Verify lock freshness and sync the reserved group and exact selected project groups/extras from the warmed cache with locked, offline mode and default groups disabled. Then run tools through `uv run --no-sync` with the pinned Python version. The check may create or update ignored environments, caches, and evidence files. Tracked files must stay byte-identical. Clear inherited tool options that could change results, for example `PYTEST_ADDOPTS`, `PYTEST_PLUGINS`, and network allowlists. Disable pytest plugin autoload and explicitly load pytest-socket and approved project plugins. Record optional project plugin import names as strings in `[testing].plugins`.
+The project can expose a root alias that delegates to this command. The default `check` uses a pinned interpreter and tool versions and sets `UV_PROJECT_ENVIRONMENT=.ai-python/.venv` for verification. Run the provisioning recipe from the project root to prepare a fresh cache.
 
-Use the same recipe with `check online` for the default checks plus live vulnerability data. The default workflow runs on pull requests with a read-only token and no secrets or model calls. A separate scheduled or dependency-change job runs the online variant. Require an online result on release and material dependency changes. Workflow choices may select when to run a mode. All checks and criteria within each mode belong to the recipe.
+```sh
+just --justfile .ai-python/kit/justfile --working-directory . provision
+```
+
+Install the interpreter named by `.python-version` and create or review
+`uv.lock` first. The generated workflows run this provisioning command
+before their verification job step. Provisioning and verification share one
+locked sync recipe and the same reserved group, selected groups and extras.
+Provisioning can fetch missing build and package artifacts. The default gate
+sets `UV_OFFLINE=1` and reuses the warmed cache. A cold or incomplete cache
+fails configuration and points to provisioning. A stale lock must be reviewed
+and refreshed before either route can use it.
+
+Read schema and sync inputs with the pinned interpreter and standard library before activating project dependencies. Check the
+declared verification pins, let uv verify lock freshness, and check installed
+verification versions after locked sync with default groups disabled. Run the
+tools through `uv run --no-sync` with the same resolved interpreter. The check may create or update ignored environments, caches, and evidence files. Tracked files must stay byte-identical. Clear inherited tool options that could change results, for example `PYTEST_ADDOPTS`, `PYTEST_PLUGINS`, and network allowlists. Disable pytest plugin autoload and explicitly load pytest-socket and approved project plugins. Record optional project plugin import names as strings in `[testing].plugins`.
+
+Use the same recipe with `check online` for the default checks plus live vulnerability data.
+The configuration stage retains offline dependency sync in both modes. The default workflow runs on pull requests with a read-only token and no secrets or model calls. A separate scheduled or dependency-change job runs the online variant. Require an online result on release and material dependency changes. Workflow choices may select when to run a mode. All checks and criteria within each mode belong to the recipe.
 
 | Stage | Commands and check contract |
 | --- | --- |
@@ -31,6 +50,12 @@ Use the same recipe with `check online` for the default checks plus live vulnera
 The recipe emits `PASS <stage>`, `FAIL <stage> exit=<code>`, `SKIP <subcheck> (<reason>)`, and `NOT EXECUTED <stage>` lines. It uses `uv run --no-sync` after the locked offline sync, clears inherited pytest options, loads only `pytest_socket` plus approved project plugins, and passes `--disable-socket`. Evidence is written under ignored `.ai-python/evidence/`; environments and caches stay under ignored `.ai-python/`. The tests stage fails on a nonzero pytest result, a zero/all-skipped JUnit report, or a coverage threshold failure.
 
 The online stage exports the runtime graph with selected extras and the verification graph with the reserved and selected groups, then audits both with `pip-audit --no-deps --disable-pip --strict`. An empty runtime graph is valid for a project without runtime declarations; malformed, skipped, or unavailable provider data fails the adapter check. `lint-imports --config` remains the documented command even though Import Linter 2.17 emits a deprecation warning for that flag.
+
+The [maintainer workflow](../.github/workflows/maintainer.yml) checks out the
+exact PR head with full history. It runs `just check`, the deterministic E2E
+selection and `just validate-skills` after online cache provisioning. It
+requires both test suites to execute without skips. Hosted consumer CI evidence
+is collected separately.
 
 The implementation uses a fixed recipe sequence and native exit codes. Stop at the first failed required stage, including tool errors or unavailable required data. Emit one status per stage and subcheck when its outcome can differ. **Passed** means the check ran successfully. **Failed** includes a violation, setup or execution error. **Skipped** is an explicit mode or applicability decision with a reason, such as live data in the default mode. **Not executed** means left pending after failure, cancellation, or loss of required evidence. Never infer a passing stage from absent output. Return zero only if every required check passed and the only skips were valid for the mode. Report the failed stage's exit code. CI cancellation or a process kill may omit the footer. Treat absent required entries as not executed.
 

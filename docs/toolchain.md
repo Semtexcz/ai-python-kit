@@ -29,13 +29,23 @@ Pinned releases selected for M1/M2 and validated locally on Linux with Python 3.
 
 The generated project pins the verification group exactly and lets `uv.lock` record the transitive graph. Copier, just, Gitleaks, and `skills-ref` are standalone tools, not runtime project dependencies.
 
+The maintained consumer gate checks the reserved group's exact declarations,
+uses uv to establish lock freshness and synchronize the selected resolution,
+and checks the resulting distributions via `importlib.metadata`. It also
+checks the executing versions of uv and just during configuration and Gitleaks
+during the secrets stage. Copier and skills-ref have separate bootstrap pins.
+Generated projects seed the pinned `uv_build` requirement. An adopted
+project retains its reviewed build backend. The maintainer GitHub workflow
+pins CPython 3.12.13, uses the committed tool lock and the reviewed bootstrap
+actions, and verifies the Gitleaks archive digest.
+
 ## Commands and observed behavior
 
 | Probe | Result |
 | --- | --- |
 | `copier copy --defaults`, then `copier update --vcs-ref TAG --conflict rej --skip-answered` between local tags | Refreshes answers and surfaces a `.rej` on overlapping managed content. Use the [scoped staged update](lifecycle.md#update) for consumer ownership protection. No Copier tasks are needed. |
 | `copier copy -d creation_mode=adopt` | Renders overlay, policy, native config, bootstrap, and lineage only; root seed files are excluded. |
-| `uv lock --check --offline` and `uv sync --locked --offline --no-default-groups --group ai-python-kit` | Detects a stale or missing lock and replays a warmed cache without rewriting tracked files. |
+| Kit `provision` and `check` | Both use `uv lock --check` and `uv sync --locked --no-default-groups` with the same policy-generated group and extra flags. Check sync runs with `UV_OFFLINE=1`. A stale lock fails in either route. |
 | `uv export --locked --no-default-groups --no-dev --no-emit-project --no-hashes --format requirements-txt` | Exports runtime and verification graphs for auditing. An empty runtime graph is valid for a project without runtime declarations. |
 | `ruff format --check`, `ruff check` with explicit config | Detects formatting, lint, complexity, suppression-code, and security rules at the configured thresholds. |
 | `mypy --config-file` with standard and strict seeds | Enforces typed production definitions, check-untyped bodies, implicit optional, unused ignores, redundant casts, and explicit `Any` at strict. |
@@ -46,7 +56,7 @@ The generated project pins the verification group exactly and lets `uv.lock` rec
 | `coverage run`/`report` with native ConfigParser file | Applies line or branch mode and `fail_under`; a threshold failure stops the tests stage. |
 | `gitleaks dir --redact=100 --config` | Detects synthetic provider credentials in the worktree, honors ignored cache/evidence paths, and fails on a broken executable. |
 | `pip-audit --no-deps --disable-pip --strict --format json` on exported graphs | Reports advisories, returns nonzero on vulnerability findings, and leaves malformed or skipped provider data visible to the adapter. |
-| `skills-ref validate` on every shipped skill | All six kit skills and the vendored `modern-python` skill pass metadata validation at the pinned revision. |
+| `skills-ref validate` on every shipped skill | Run metadata validation for the six Python skills, vendored `modern-python`, and three embedded Engineering Kit skills. |
 
 ## Known limitations
 

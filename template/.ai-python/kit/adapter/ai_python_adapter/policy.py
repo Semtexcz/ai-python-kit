@@ -1,0 +1,183 @@
+"""Read policy inputs and validate scoped exception records."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+POLICY_PATH = Path(".ai-python/policy.toml")
+CONFIG_DIR = Path(".ai-python/config")
+
+
+EXCEPTION_KEYS = frozenset(
+    {
+        "id",
+        "rule",
+        "target",
+        "reason",
+        "owner",
+        "approved_by",
+        "approved_on",
+        "expires_on",
+        "approval_ref",
+    }
+)
+
+
+class AdapterError(Exception):
+    """Raised when a required input cannot be read or parsed."""
+
+
+@dataclass(frozen=True)
+class Policy:
+    """Parsed policy plus the raw TOML data used by individual checks."""
+
+    root: Path
+    data: dict[str, Any]
+    today: date
+
+    @property
+    def project(self) -> dict[str, Any]:
+        """Return the project table."""
+        return table(self.data, "project")
+
+    @property
+    def exceptions(self) -> list[dict[str, Any]]:
+        """Return structurally valid exception records available for matching."""
+        records = self.data.get("exceptions", [])
+        if not isinstance(records, list):
+            return []
+        return [record for record in records if isinstance(record, dict)]
+
+
+def table(data: dict[str, Any], key: str) -> dict[str, Any]:
+    """Return a TOML table, or an empty mapping when absent."""
+    value = data.get(key)
+    return value if isinstance(value, dict) else {}
+
+
+def read_toml(path: Path) -> dict[str, Any]:
+    """Read TOML and expose missing or malformed inputs as adapter errors."""
+    try:
+        with path.open("rb") as handle:
+            return tomllib.load(handle)
+    except FileNotFoundError as exc:
+        raise AdapterError(f"missing file: {path}") from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise AdapterError(f"invalid TOML in {path}: {exc}") from exc
+
+
+def load_policy(root: Path) -> Policy:
+    """Load the project policy from the given project root.
+
+    Args:
+        root: Repository root containing ``.ai-python/policy.toml``.
+
+    Returns:
+        Parsed policy data.
+
+    Raises:
+        AdapterError: If the policy file is missing or malformed.
+    """
+    return Policy(root=root, data=read_toml(root / POLICY_PATH), today=date.today())
+
+
+def _is_relative_path(value: str) -> bool:
+    path = Path(value)
+    return bool(value.strip()) and not path.is_absolute() and ".." not in path.parts
+
+
+def repo_path(root: Path, value: str) -> Path | None:
+    """Resolve a relative path confined to the project root."""
+    if not _is_relative_path(value):
+        return None
+    candidate = (root / value).resolve()
+    try:
+        candidate.relative_to(root.resolve())
+    except ValueError:
+        return None
+    return candidate
+
+
+def _parse_date(value: Any, label: str, problems: list[str]) -> date | None:
+    if not isinstance(value, str):
+        problems.append(f"exception {label}: expected an ISO date string")
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        problems.append(f"exception {label}: invalid ISO date '{value}'")
+        return None
+
+
+def _validate_exception_record(
+    record: dict[str, Any], label: str, policy: Policy, problems: list[str]
+) -> None:
+    missing = EXCEPTION_KEYS - set(record)
+    unknown = set(record) - EXCEPTION_KEYS
+    if missing:
+        problems.append(f"exception {label}: missing {', '.join(sorted(missing))}")
+    if unknown:
+        problems.append(f"exception {label}: unknown {', '.join(sorted(unknown))}")
+    for key in ("id", "rule", "target", "reason", "owner", "approved_by", "approval_ref"):
+        value = record.get(key)
+        if not isinstance(value, str) or not value.strip():
+            problems.append(f"exception {label}: '{key}' must be a non-empty string")
+    rule = record.get("rule")
+    if isinstance(rule, str) and re.search(r"\s", rule):
+        problems.append(f"exception {label}: rule must not contain whitespace")
+    approved = _parse_date(record.get("approved_on"), f"{label}.approved_on", problems)
+    expires = _parse_date(record.get("expires_on"), f"{label}.expires_on", problems)
+    if approved and expires and approved > expires:
+        problems.append(f"exception {label}: approved_on is after expires_on")
+    if expires and expires < policy.today:
+        problems.append(
+            f"exception {label}: expired on {expires.isoformat()} "
+            f"(current UTC date {policy.today.isoformat()})",
+        )
+
+
+def validate_exceptions(policy: Policy, problems: list[str]) -> None:
+    """Collect malformed, duplicate, or expired exception records."""
+    records = policy.data.get("exceptions", [])
+    if records is None:
+        return
+    if not isinstance(records, list):
+        problems.append("policy: exceptions must be an array of tables")
+        return
+    seen: set[str] = set()
+    for index, record in enumerate(records, start=1):
+        label = f"#{index}"
+        if not isinstance(record, dict):
+            problems.append(f"exception {label}: expected a table")
+            continue
+        _validate_exception_record(record, label, policy, problems)
+        identifier = record.get("id")
+        if isinstance(identifier, str):
+            if identifier in seen:
+                problems.append(f"exception {label}: duplicate id '{identifier}'")
+            seen.add(identifier)
+
+
+def valid_exceptions(policy: Policy) -> dict[tuple[str, str], dict[str, Any]]:
+    """Index applicable exception records by rule and target."""
+    result: dict[tuple[str, str], dict[str, Any]] = {}
+    for record in policy.exceptions:
+        rule = record.get("rule")
+        target = record.get("target")
+        expires = record.get("expires_on")
+        if not isinstance(rule, str) or not isinstance(target, str):
+            continue
+        if not isinstance(expires, str):
+            continue
+        try:
+            expired = date.fromisoformat(expires) < policy.today
+        except ValueError:
+            expired = True
+        if not expired:
+            result[(rule, target)] = record
+    return result

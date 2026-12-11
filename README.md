@@ -2,7 +2,9 @@
 
 AI Python Kit is a toolkit for maintainers and coding agents who want consistent engineering quality in new and existing Python projects. It combines project-owned policy, a Copier overlay, existing verification tools, portable Agent Skills, and review based on evidence.
 
-**Status** · M1/M2 implementation candidate. The overlay, policy adapter, unified check, lifecycle procedures, six Agent Skills, and deterministic tests are implemented. M3 independent acceptance and release preparation are not started.
+**Status** · PY-M3A technical candidate. The [implementation report](docs/m3a-report.md)
+records the remediation and verification. Independent PY-M3B acceptance and
+release decisions remain separate milestones.
 
 The kit supports project initialization, adoption, and tagged updates with Copier. Composable profiles guide engineering choices. The local and CI workflow runs the same checks, and maintainers retain authority over policy exceptions and acceptance.
 

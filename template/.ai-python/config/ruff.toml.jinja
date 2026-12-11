@@ -26,7 +26,8 @@ select = [
 ignore = [
     "D203",
     "D213",
-    {% if quality == 'minimal' %}"D417",{% endif %}
+    "D1",   # Presence follows policy and is checked by the adapter.
+    "D417", # Structured signatures are checked by pydoclint when applicable.
 ]
 
 [lint.mccabe]
