@@ -84,8 +84,9 @@ candidate is limited to `.ai-python/kit/**` and `.copier-answers.ai-python-kit.y
 Require the reviewed source and lineage, a clean Git checkpoint, an exact
 candidate diff without conflicts, compatible project policy, and the same
 verification used locally and in CI. Project-owned changes require a separate
-consumer decision. Roll back by abandoning a rejected candidate or reverting
-the promoted update as a reviewed unit.
+consumer decision. Existing consumers complete the [routing migration](lifecycle.md#migrate-existing-project-routing)
+after owner review. Discard a rejected staged candidate or [stage a rollback](lifecycle.md#rollback)
+for a promoted update.
 
 ## Compatibility
 

@@ -95,7 +95,7 @@ Run the check locally and on a pilot CI branch before marking adoption complete.
 
 ## Update
 
-Use Copier 9.19.1 in a disposable Git worktree. Only files under
+Use the staged procedure below. Only files under
 `.ai-python/kit/` and the Python answers file can enter the automatic update.
 Project-owned seed changes can be reviewed in a separate consumer change.
 
@@ -109,25 +109,29 @@ update, that identity must already refer to the available local source. Review
 both revisions and release notes before proceeding. Use the same interpreter as
 Copier for YAML parsing.
 
-Run the following blocks in order in one Bash session from the consumer root.
-Stop when a command refuses. The blocks marked `update-step` are exercised
-directly by the maintainer regression.
+Run the applicable blocks in order in one Bash session from the consumer root.
+Stop when a command refuses. The maintainer regression executes the marked
+blocks directly.
 
-### Capture and stage
+### Capture the consumer checkpoint
 
-Set `SOURCE_ID` to the approved Copier source (the exact `_src_path`),
-`SOURCE_CHECKOUT` to its reviewed local Git checkout, `ADOPTED_REVISION` and
-`TARGET_REVISION` to the full old and new source commit IDs, `CREATION_MODE` to
-the original `init` or `adopt`, and `COPIER_PYTHON` to the absolute path of
-the interpreter that has pinned Copier installed. The target must descend from
-the adopted revision. Use a fresh clone of the template source when inspecting
-an unfamiliar lineage.
+For either operation, set `SOURCE_ID` to the approved Copier source (the exact
+`_src_path`), `SOURCE_CHECKOUT` to its reviewed local Git checkout,
+`ADOPTED_REVISION` to the full currently installed source commit,
+`CREATION_MODE` to the original `init` or `adopt`, and `COPIER_PYTHON` to the
+absolute path of the interpreter that has pinned Copier installed. Use a fresh
+clone of the template source when inspecting an unfamiliar lineage. Set
+`OPERATION=update` or `OPERATION=rollback` before running this block.
 
 ```bash
-# update-step: stage
+# lifecycle-step: capture
 set -euo pipefail
 
-refuse() { printf 'Python Kit update refused: %s\n' "$*" >&2; exit 1; }
+[[ ${OPERATION:-} == update || ${OPERATION:-} == rollback ]] || {
+    printf 'Set OPERATION to update or rollback.\n' >&2
+    exit 1
+}
+refuse() { printf 'Python Kit %s refused: %s\n' "$OPERATION" "$*" >&2; exit 1; }
 consumer=$(git rev-parse --show-toplevel)
 cd "$consumer"
 checkpoint=$(git rev-parse HEAD)
@@ -140,15 +144,18 @@ check_checkpoint() {
     [[ $(git rev-parse HEAD) == "$checkpoint" &&
        $(git symbolic-ref --quiet HEAD || :) == "$branch" ]] ||
         refuse 'consumer HEAD or branch changed. Start from a new checkpoint.'
-    local state
+    local state tracked index_tree extras
     for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
         [[ ! -e $(git rev-parse --git-path "$state") ]] ||
             refuse "finish the current Git operation ($state) first."
     done
-    [[ -z $(git status --porcelain=v1 --untracked-files=no) ]] ||
-        refuse 'tracked changes exist. Commit or resolve them before updating.'
+    index_tree=$(git write-tree)
+    [[ $index_tree == "$(git rev-parse "$checkpoint^{tree}")" ]] ||
+        refuse 'the consumer index differs from the checkpoint.'
+    tracked=$(git status --porcelain=v1 --untracked-files=no)
+    [[ -z $tracked ]] ||
+        refuse 'tracked changes exist. Commit or resolve them before continuing.'
     check_reserved
-    local extras
     extras=$(git status --porcelain=v1 --untracked-files=all --ignored -- "$kit" "$answers")
     [[ -z $extras ]] || refuse "untracked or ignored reserved-path collision: $extras"
 }
@@ -170,7 +177,7 @@ check_reserved() {
 }
 
 check_lineage() {
-    "$COPIER_PYTHON" - "$answers" "$SOURCE_ID" "$SOURCE_CHECKOUT" "$CREATION_MODE" "$1" <<'PY'
+    "$COPIER_PYTHON" - "$OPERATION" "$answers" "$SOURCE_ID" "$SOURCE_CHECKOUT" "$CREATION_MODE" "$1" <<'PY'
 import re
 import subprocess
 import sys
@@ -178,7 +185,7 @@ from pathlib import Path
 
 import yaml
 
-answers, source, checkout, mode, revision = sys.argv[1:]
+operation, answers, source, checkout, mode, revision = sys.argv[1:]
 try:
     record = yaml.safe_load(Path(answers).read_bytes())
     if not isinstance(record, dict) or record.get("_src_path") != source:
@@ -195,22 +202,39 @@ try:
     if resolved != revision:
         raise ValueError(f"the Python answers revision is {resolved}, expected {revision}")
 except (OSError, ValueError, yaml.YAMLError, subprocess.CalledProcessError) as error:
-    sys.exit(f"Python Kit update refused: {error}. Check the original lineage and reviewed commits.")
+    sys.exit(f"Python Kit {operation} refused: {error}. Check the original lineage and reviewed commits.")
 PY
+}
+
+stage_worktree() {
+    scratch=$(mktemp -d)
+    stage=$scratch/project
+    git -c core.hooksPath=/dev/null worktree add --detach "$stage" "$checkpoint"
+    cd "$stage"
+}
+
+check_target_revision() {
+    [[ $(git -C "$SOURCE_CHECKOUT" rev-parse --verify --end-of-options "${TARGET_REVISION:?}^{commit}") == "$TARGET_REVISION" &&
+       $TARGET_REVISION != "$ADOPTED_REVISION" ]] ||
+        refuse 'select a different, full target commit ID.'
 }
 
 check_checkpoint
 check_lineage "${ADOPTED_REVISION:?set the full adopted commit}"
-[[ $(git -C "$SOURCE_CHECKOUT" rev-parse --verify --end-of-options "${TARGET_REVISION:?}^{commit}") == "$TARGET_REVISION" &&
-   $TARGET_REVISION != "$ADOPTED_REVISION" ]] ||
-    refuse 'select a different, full target commit ID.'
+```
+
+### Stage the update
+
+Set `TARGET_REVISION` to the full reviewed source commit. The target must
+descend from the adopted revision. For rollback, use [Stage the rollback](#stage-the-rollback)
+instead, then return to candidate review below.
+
+```bash
+# update-step: stage
+check_target_revision
 git -C "$SOURCE_CHECKOUT" merge-base --is-ancestor "$ADOPTED_REVISION" "$TARGET_REVISION" ||
     refuse 'the target must descend from the adopted source revision.'
-
-scratch=$(mktemp -d)
-stage=$scratch/project
-git -c core.hooksPath=/dev/null worktree add --detach "$stage" "$checkpoint"
-cd "$stage"
+stage_worktree
 "$COPIER_PYTHON" -m copier update --answers-file "$answers" \
     --vcs-ref "$TARGET_REVISION" --conflict rej --skip-answered \
     --exclude '**' --exclude '!/.ai-python/kit' --exclude '!/.ai-python/kit/**' \
@@ -220,7 +244,7 @@ cd "$stage"
 ### Review the exact candidate
 
 ```bash
-# update-step: review
+# lifecycle-step: review
 check_reserved
 check_lineage "$TARGET_REVISION"
 rejects=$(find . -name '*.rej' -print)
@@ -240,24 +264,49 @@ else
     [[ $? == 1 ]] || refuse 'could not inspect staged paths for conflict markers.'
 fi
 reviewed_tree=$(git write-tree)
-git diff --cached --no-renames --binary "$checkpoint"
+if [[ $OPERATION == rollback ]]; then
+    git diff --quiet "$restore_parent" "$reviewed_tree" -- "$kit" "$answers" ||
+        refuse 'rollback differs from the previous managed overlay and answers.'
+    snapshot_path=$kit/engineering
+    expected_snapshot=$(git -C "$SOURCE_CHECKOUT" ls-tree "$TARGET_REVISION:template" -- "$snapshot_path")
+    actual_snapshot=$(git ls-tree "$reviewed_tree" -- "$snapshot_path")
+    [[ $actual_snapshot == "$expected_snapshot" ]] ||
+        refuse 'restored Engineering Kit snapshot differs from the reviewed Python source.'
+fi
+printf 'Reviewed tree %s\n' "$reviewed_tree"
+git --no-pager diff --cached --no-renames --binary "$checkpoint"
 ```
 
-Review this exact tree, including adds, removals, types, modes and the updated
-answers. Run `just --justfile .ai-python/kit/justfile --working-directory . check`
-in staging with the prepared tools and cache. Resolve disagreements and rerun
-review and verification before approval. An incompatible schema, a stale
+Review this exact tree, including adds, removals, types, modes and the answers.
+For rollback the tree must restore the prior managed paths and match the
+reviewed Python source's Engineering Kit subtree, or its absence on a source
+that predates the export. Check the source against the approved export and
+manifest identity when it includes a snapshot. A self-consistent manifest
+cannot establish that identity.
+
+Run `just --justfile .ai-python/kit/justfile --working-directory . check` in
+staging with the prepared tools and cache. Resolve disagreements and rerun
+review and verification before approval. An incompatible schema, stale
 policy/gate combination, unexpected changes or failed verification stops the
-update. The live consumer has not been changed.
+operation. Record the tree ID and verification outcomes. The consumer owner
+approves that exact tree and supplies the recorded ID as `APPROVED_TREE`. A
+passing check is evidence for that decision.
 
 ### Commit and promote after approval
 
 ```bash
-# update-step: promote
+# lifecycle-step: promote
+check_reserved
+[[ ${APPROVED_TREE:?set the tree ID from the owner approval} == "$reviewed_tree" ]] ||
+    refuse 'approval does not identify the reviewed tree.'
 [[ $(git rev-parse HEAD) == "$checkpoint" && $(git write-tree) == "$reviewed_tree" ]] &&
     git diff --quiet && [[ -z $(git ls-files --others --exclude-standard) ]] ||
     refuse 'the staged checkpoint or reviewed files changed. Repeat candidate review.'
-git -c core.hooksPath=/dev/null commit -m "Update Python Kit to $TARGET_REVISION"
+message="Update Python Kit to $TARGET_REVISION"
+if [[ $OPERATION == rollback ]]; then
+    message="Roll back Python Kit to $TARGET_REVISION (revert $ROLLBACK_COMMIT)"
+fi
+git -c core.hooksPath=/dev/null commit -m "$message"
 candidate=$(git rev-parse HEAD)
 [[ $(git rev-list --parents -n 1 "$candidate") == "$candidate $checkpoint" &&
    $(git rev-parse "$candidate^{tree}") == "$reviewed_tree" ]] ||
@@ -270,6 +319,13 @@ check_checkpoint
 git diff --no-renames --name-only --diff-filter=A -z "$checkpoint" "$candidate" > "$scratch/added"
 while IFS= read -r -d '' path; do
     [[ ! -e $path && ! -L $path ]] || refuse "new path collides with existing data: $path"
+    parent=${path%/*}
+    while [[ $parent != "$path" ]]; do
+        [[ ! -L $parent && ( ! -e $parent || -d $parent ) ]] ||
+            refuse "new path has an occupied non-directory parent: $parent"
+        path=$parent
+        parent=${path%/*}
+    done
 done < "$scratch/added"
 git -c core.hooksPath=/dev/null merge --ff-only --no-overwrite-ignore --no-autostash "$candidate"
 [[ $(git rev-parse HEAD) == "$candidate" && -z $(git status --porcelain=v1 --untracked-files=no) ]] ||
@@ -285,9 +341,89 @@ review of the affected paths.
 
 ## Rollback
 
-Abandon the update branch, or revert the update commit as a unit. That restores the managed overlay, lineage, and any explicit config or lock change together. Do not revert individual shared files, because that leaves lineage and policy out of sync.
+Discard a rejected candidate using the staging disposal procedure above. For
+an update already promoted, build a new rollback commit in a disposable Git
+worktree. A direct live revert can overwrite ignored data when restoring a
+previously removed managed path.
 
-For a promotion that has not been committed, remove the new directory. For an initialized project, the first Git checkpoint is the rollback target.
+### Stage the rollback
+
+Use the [checkpoint capture](#capture-the-consumer-checkpoint) block with
+`OPERATION=rollback`. Set `ROLLBACK_COMMIT` to the full consumer update
+commit to revert. Set `TARGET_REVISION` to the full earlier **Python template
+source** commit recorded before that update. Review both source revisions and
+the original consumer delta. A commit containing project-owned changes or
+later changes to the managed overlay requires a separate owner-reviewed
+rollback plan.
+
+```bash
+# rollback-step: stage
+check_target_revision
+git -C "$SOURCE_CHECKOUT" merge-base --is-ancestor "$TARGET_REVISION" "$ADOPTED_REVISION" ||
+    refuse 'the restored source must be an ancestor of the installed source revision.'
+[[ $(git rev-parse --verify --end-of-options "${ROLLBACK_COMMIT:?}^{commit}") == "$ROLLBACK_COMMIT" ]] ||
+    refuse 'select the full consumer update commit ID.'
+restore_parent=$(git rev-parse "$ROLLBACK_COMMIT^") ||
+    refuse 'the consumer update must have a parent.'
+[[ $(git rev-list --parents -n 1 "$ROLLBACK_COMMIT") == "$ROLLBACK_COMMIT $restore_parent" ]] &&
+    git merge-base --is-ancestor "$ROLLBACK_COMMIT" "$checkpoint" ||
+    refuse 'the update must be a single-parent commit in the current history.'
+git diff --quiet "$restore_parent" "$ROLLBACK_COMMIT" -- "${other_paths[@]}" ||
+    refuse 'the selected update contains project-owned changes.'
+git diff --quiet "$ROLLBACK_COMMIT" "$checkpoint" -- "$kit" "$answers" ||
+    refuse 'managed paths changed after the selected update. Review the rollback separately.'
+stage_worktree
+git -c core.hooksPath=/dev/null -c rerere.enabled=false revert --no-commit "$ROLLBACK_COMMIT" ||
+    refuse 'rollback conflicts in staging. Stop for owner review.'
+```
+
+Continue with [candidate review and native verification](#review-the-exact-candidate)
+and [promotion of the approved tree](#commit-and-promote-after-approval).
+Newly restored paths receive the same collision checks as paths added by an
+update. If the branch, checkpoint, index or occupancy changes, inspect the
+refusal before retrying. Keep the staging worktree available for review.
+
+## Migrate existing project routing
+
+A managed update preserves the root instructions. Before the decomposition,
+initialized roots put kit workflows below local policy and pointed to the
+`.ai-python/kit/references/` directory. The old adoption block pointed to
+the same directory and listed a few guardrails. Those references and workflow
+paths stay available. Opening the updated guardrails or a workflow can lead to
+the shared requirements, but the old roots do not require that route for every
+applicable task with zero skills activated. Treat the managed update as
+installed and the routing migration as pending until the owner reviews it.
+
+1. Compare the project root and any linked project-owned policy with the
+   [current initialization route](../template/AGENTS.md.jinja) or the
+   [adoption block](../template/.ai-python/kit/bootstrap/adopt/AGENTS-snippet.md)
+   installed under `.ai-python/kit/bootstrap/adopt/` in adopted projects.
+   In the existing routing section, require `.ai-python/kit/engineering/requirements.md`,
+   `.ai-python/kit/references/engineering-policy.md` and
+   `.ai-python/kit/references/guardrails.md` on applicable tasks. Route check
+   results to `.ai-python/kit/references/evidence.md`. These targets are present
+   in both installations. Keep project-specific rules, settings, scope and
+   unrelated sections. Fold superseded stock wording into the new route and
+   resolve ambiguous instructions with the owner.
+2. Follow the links from the project root with no skills activated. The
+   approved local engineering requirements and applicable Python guidance must
+   be reachable. For a combined installation, select one shared requirements
+   route and one discovery location per skill name using the
+   [composition rules](m2.5-migration-plan.md#composition-preflight). Keep the canonical Python gate and
+   its existing native settings.
+3. Review and commit the project-owned diff separately from the managed
+   update. Record the owner's decision and both commit IDs. Report a fully
+   migrated consumer only once the route, effective policy and applicable
+   verification have been reviewed.
+
+If a separately committed routing or policy migration depends on the newer
+overlay, review a coordinated rollback on a maintenance branch. Restore or
+adapt those consumer-owned files in a separate reviewed commit, preserve any
+subsequent custom instructions, and review and verify the resulting pair
+before making it active. In particular, restore the former route if the
+target predates the shared snapshot or policy map. The staged managed
+rollback only restores the update's overlay and answers. It leaves the
+project-owned migration to the consumer owner.
 
 ## Exceptions
 
