@@ -204,8 +204,10 @@ MUTATIONS: list[tuple[Callable[[Path], str], str]] = [
 
 def test_rendered_default_policy_is_valid(render: Callable[..., Path]) -> None:
     project = render()
-    result = _validate(project)
+    entry = project / ".ai-python/kit/adapter/ai_python_policy.py"
+    result = run([sys.executable, entry, "validate"], cwd=project)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert not list(entry.parent.rglob("__pycache__"))
 
 
 @pytest.mark.parametrize(("mutation", "label"), MUTATIONS, ids=[label for _, label in MUTATIONS])

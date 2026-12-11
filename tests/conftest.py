@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import shutil
 import subprocess
 import sys
@@ -28,12 +28,9 @@ from tests.support import (
 @pytest.fixture(scope="session")
 def adapter() -> object:
     """Load the shipped adapter as a module."""
-    spec = importlib.util.spec_from_file_location("ai_python_policy", ADAPTER_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(ADAPTER_PATH.parent))
+        yield importlib.import_module("ai_python_adapter.cli")
 
 
 @pytest.fixture
