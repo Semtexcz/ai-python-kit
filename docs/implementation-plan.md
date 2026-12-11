@@ -42,7 +42,7 @@ Each milestone has an observable outcome and exit evidence. The maintainer autho
 
 - **Authority** · The maintainer authorized Alternative C and the scoped Copier ownership repair on 2026-12-11. The [current migration plan](m2.5-migration-plan.md) reconciles F14 and records the approved Engineering Kit export.
 - **Outcome** · The Python Kit works offline with its exact static export, preserves Python-native behavior, and updates only its managed paths from both existing lineages.
-- **Exit evidence** · Compare applicable canonical checks before and after the migration, map retained obligations, and verify export integrity, local routes, skills and staged ownership with deterministic fixtures.
+- **Exit evidence** · Compare applicable canonical checks before and after the migration, map retained obligations, and verify export integrity, local routes, skills and staged ownership with deterministic fixtures. See the [PY-M2.5B implementation evidence](m2.5b-report.md).
 
 ## PY-M2.5C — Composition verification
 
