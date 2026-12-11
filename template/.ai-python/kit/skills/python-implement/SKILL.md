@@ -8,14 +8,14 @@ description: Implement an authorized Python change with project policy, meaningf
 ## Before changing code
 
 1. Read `AGENTS.md`, `.ai-python/policy.toml`, and the architecture reference named by `[architecture].reference`.
-2. Inspect the existing implementation, tests, call sites, and native configuration. Reuse maintained functionality before adding a new abstraction.
+2. Inspect the existing implementation, tests, call sites, and native configuration. Follow the [shared design card](../../engineering/tasks.md#design-and-architecture) when changing structure.
 3. Confirm the change is inside authorized scope. Raise a conflict in authority, policy, or scope instead of working around it.
 4. Read [engineering policy](../../references/engineering-policy.md) and, for exceptions, [exceptions](../../references/exceptions.md).
 
 ## Make the change
 
 - Keep one cohesive behavior change per increment.
-- Add or update behavioral tests with independent expected results. Add a regression case for a defect; it must fail before the fix.
+- Apply the [test design card](../../engineering/tasks.md#test-design) in pytest using the project markers and fixtures. For a defect or flaky failure, use the optional [systematic debugging workflow](../../engineering/skills/systematic-debugging/SKILL.md) to reproduce it and prove the regression before the fix.
 - Update the docstring in the same change as behavior or signature. Use the configured format and scope.
 - Keep the architecture direction intact. Change `importlinter.ini` and the architecture reference only with an explicit project decision.
 - Prefer the standard library and existing functions. If a dependency is needed, stop and follow [python-dependencies](../python-dependencies/SKILL.md) and the approval process.
@@ -29,7 +29,7 @@ Run the unified check:
 just --justfile .ai-python/kit/justfile --working-directory . check
 ```
 
-Report the revision, command, per-stage outcomes, test and coverage summary, and any skipped or not-executed work using the [evidence format](../../references/evidence.md). Never claim a check passed without running it.
+Use the [Python evidence format](../../references/evidence.md) to report per-stage outcomes, tests, coverage and gaps.
 
 If a required check fails, fix the implementation or raise the conflict. Do not weaken the gate, delete a meaningful test, or lower a threshold to obtain a pass. See [guardrails](../../references/guardrails.md).
 

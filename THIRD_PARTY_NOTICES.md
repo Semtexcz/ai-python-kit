@@ -2,6 +2,15 @@
 
 The kit's own release license is a maintainer decision and is not set by M1/M2.
 
+## AI Software Engineering Kit
+
+The [complete v0.1.0 export](template/.ai-python/kit/engineering/README.md)
+ships at `template/.ai-python/kit/engineering/`. Original material is MIT.
+The export retains the [license](template/.ai-python/kit/engineering/LICENSE),
+[provenance](template/.ai-python/kit/engineering/SOURCES.md) and
+[notices and upstream terms](template/.ai-python/kit/engineering/THIRD_PARTY_NOTICES.md),
+including MIT and CC BY 3.0 material. See the [approved snapshot identity](docs/m2.5-migration-plan.md).
+
 ## Vendored Agent Skill
 
 `template/.ai-python/kit/skills/modern-python/` contains an unmodified snapshot of the Trail of Bits `modern-python` skill at commit `149d7b21f4067765b82e67029730b42d228ef4b4`.

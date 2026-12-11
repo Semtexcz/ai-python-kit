@@ -5,7 +5,7 @@ description: Audit a Python project for recurring engineering risks, policy fit,
 
 # Python audit
 
-An audit works at repository scope. Reuse the [review checklist](../../references/review-checklist.md) for individual findings and the [evidence format](../../references/evidence.md) for the report.
+Use [ENG-REV-01](../../engineering/requirements.md#eng-rev-01) for a named repository scope and sample. The optional [engineering review workflow](../../engineering/skills/engineering-review/SKILL.md) covers audit findings. Use the [Python checklist](../../references/review-checklist.md) and [evidence format](../../references/evidence.md) for Python scope.
 
 ## Scope
 
@@ -18,12 +18,7 @@ An audit works at repository scope. Reuse the [review checklist](../../reference
 
 ## Report
 
-Keep these categories distinct:
-
-- Observed violations with evidence.
-- Recommendations and tradeoffs.
-- Accepted exceptions with IDs and scope.
-- Unknowns that need access, execution, or human judgment.
+Use the shared review findings format. Include Python exception IDs and exact scope, and name the tools, profiles and paths sampled.
 
 Disposition is a recommendation. Approval authenticity and final acceptance remain with the maintainer. Do not grant or renew an exception on the maintainer's behalf.
 

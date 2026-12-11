@@ -9,11 +9,10 @@ Read `[dependencies]` in `.ai-python/policy.toml` and the [exceptions](../../ref
 
 ## Evaluate
 
-1. Confirm the capability is not already provided by the standard library, the project, or a maintained dependency.
-2. Compare maturity, maintenance, license, security, transitive resolution, portability, performance, and total maintenance cost.
-3. Respect the selected mode. Under `stdlib-only`, every direct declaration in scope needs an exact normalized-package exception with rule `dependency.runtime` or `dependency.development`.
-4. Do not add a runtime dependency merely by selecting a profile. Framework and toolkit selection stays with the project.
-5. Keep the reserved `ai-python-kit` group to verification tools only. Project groups must not include it.
+1. Use the shared [dependency evaluation card](../../engineering/tasks.md#dependency-evaluation). Check the Python standard library, existing imports and project functionality first.
+2. Respect the selected mode. Under `stdlib-only`, every direct declaration in scope needs an exact normalized-package exception with rule `dependency.runtime` or `dependency.development`.
+3. Profile selection leaves runtime dependency decisions with the project. Framework and toolkit selection stays with the project.
+4. Keep the reserved `ai-python-kit` group to verification tools only. Project groups must not include it.
 
 ## Change
 
@@ -30,7 +29,7 @@ deptry checks missing, unused, transitive, and development-only imports on produ
 
 ## Approval
 
-A dependency addition may need prior approval under policy. An agent cannot grant its own exception or approve its own change. Record the exact scope, reason, owner, approver, dates, and approval reference; expired records fail the gate.
+Check the applicable Python approval flag before adding a dependency. Obtain the maintainer decision when required. For exceptions, use the [exact Python waiver record](../../references/exceptions.md), including expiry and approval scope.
 
 ## Example
 

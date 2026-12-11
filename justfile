@@ -21,7 +21,7 @@ check-all:
 validate-skills:
     #!/usr/bin/env bash
     set -euo pipefail
-    for skill in template/.ai-python/kit/skills/*/; do
+    for skill in template/.ai-python/kit/{skills,engineering/skills}/*/; do
         if [[ -f "${skill}SKILL.md" ]]; then
             skills-ref validate "${skill}"
         fi

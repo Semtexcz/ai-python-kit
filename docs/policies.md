@@ -2,6 +2,11 @@
 
 This reference defines the project policy values and the checks and review associated with them. Presets and file ownership are specified in the [MVP architecture](mvp.md).
 
+The [shared engineering requirements](../template/.ai-python/kit/engineering/requirements.md)
+define general engineering obligations. The
+[consumer policy map](../template/.ai-python/kit/references/engineering-policy.md)
+connects them to Python settings.
+
 ## Architecture and component contracts
 
 Set `[architecture].style` to `modular`, `layered`, `hexagonal`, or `custom`. Describe the chosen boundaries and rationale in a project-owned file named by `[architecture].reference`. Configure root package and contracts in `.ai-python/config/importlinter.ini`. Set `[architecture].graph` to `contracts` or `flat`. A modular package with no intended internal boundary and at most one immediate importable production child (excluding `__init__.py`) can use `flat` with a reason recorded in the reference. Other layouts require contracts. Use `layers`, `forbidden`, `independence`, `protected`, and `acyclic_siblings` as appropriate. Enforce at least one meaningful contract in contract mode. Use `acyclic_siblings` for applicable package containers and preserve explicit direction in existing projects by mapping their actual modules. Include negative transitive cases where the selected contract promises indirect detection. [Import Linter contract reference](https://import-linter.readthedocs.io/en/stable/).
@@ -13,9 +18,17 @@ Set `[architecture].style` to `modular`, `layered`, `hexagonal`, or `custom`. De
 | Hexagonal | `adapters.sql → ports`. The composition root wires adapters into application code. | A domain function imports `adapters.sql` directly or through an internal helper. |
 | Custom | A documented forbidden contract lets `factory` construct `drivers` while keeping `models` independent of them. | `models → drivers` crosses the project's explicit boundary. |
 
-Prefer cohesive components with one responsibility, narrow public interfaces, internal encapsulation, low coupling, and visible direction. Keep computations separate from I/O and dependencies injectable at meaningful boundaries. Favor composition where it keeps behavior simpler, reuse real shared functionality, and introduce abstractions when the current change needs them. Review runtime imports, callbacks, and configuration-based coupling alongside the static graph.
+Use [ENG-ARCH-01](../template/.ai-python/kit/engineering/requirements.md#eng-arch-01)
+and [ENG-DES-01](../template/.ai-python/kit/engineering/requirements.md#eng-des-01)
+for architecture and design review. Inspect runtime imports, callbacks and
+configuration coupling alongside the static graph.
 
-State valid ranges and units, preconditions, postconditions, invariants, errors and side effects where relevant. Use types for representable constraints, validate untrusted and boundary inputs with explicit errors, and verify observable behavior with tests. For example, a converter accepting positive finite absolute temperatures documents the unit, rejects invalid inputs with a meaningful error, and tests a known conversion and invalid values. Enforce runtime validation with explicit code and tests for that component. A standalone Design by Contract framework is unnecessary.
+For [ENG-CON-01](../template/.ai-python/kit/engineering/requirements.md#eng-con-01),
+use Python types, explicit validation, docstrings and tests to express
+applicable preconditions, postconditions and invariants. A converter accepting
+positive finite absolute temperatures can document its unit, reject invalid
+values with an explicit error and test an independently known conversion.
+Use direct component code and tests for runtime validation.
 
 ## Dependencies
 
@@ -32,7 +45,11 @@ Runtime scope includes required and optional published dependencies, regardless 
 
 Check declarations using the [packaging requirement parser](https://packaging.pypa.io/en/stable/requirements.html) and normalized distribution names. Check supported static metadata, all direct declarations, named group references, and the reserved group inventory. Reject dynamic dependency metadata and invalid/unresolved group includes. Evaluate runtime uses with deptry on production paths (missing, unused, transitive and dev-only diagnostics). Do not count the kit and tests as runtime usage. Set deptry package/module mappings and individual native exceptions when review identifies false positives. Extras can need explicit usage evidence under the declared verification environment. Dynamic imports, plugins, dependencies used via subprocess, and tool-only development dependencies require review. [deptry diagnostics](https://deptry.com/rules-violations/).
 
-In dependency review, check current project functionality, standard-library fit, maturity, maintenance, license, security, transitive resolution, portability, performance, API stability, and total maintenance cost. Explain the chosen scope, new or changed lock entries, and capability conflicts. Prefer vetted cryptographic and security libraries and mature implementations of complex algorithms. Report a policy conflict and ask for a scoped decision if a dependency is needed.
+Use [ENG-DEP-01](../template/.ai-python/kit/engineering/requirements.md#eng-dep-01)
+to evaluate reuse, transitive risk and maintenance tradeoffs. Check the
+Python standard library against the required capability. Document changed
+lock entries and capability conflicts, and route policy conflicts to the
+maintainer for a scoped decision.
 
 ## Typing
 
@@ -54,18 +71,25 @@ Sources include [PEP 257](https://peps.python.org/pep-0257/), [Google style](htt
 
 The pytest config declares markers, enables strict marker checking and strict expected failure, and uses importlib import mode for new projects. The command passes test roots from `[project].tests`. Configure `[testing].categories` as a nonempty list drawn from `unit`, `integration`, `regression`, `property`, and `end_to_end`. Defaults include unit and regression. Unmarked tests count as unit. Build the native pytest `-m` expression as the union of selected category marks. When unit is selected, also include tests without any category mark. Qualify tests that depend on live infrastructure, specialized stochastic methods, or performance with the distinct `external`, `stochastic`, or `performance` marker. Subtract these three marks from the resulting selector. Document explicit commands and environment for separate runs. Verify that a default suite executes at least one test. Empty selection fails.
 
-The default command explicitly loads pytest-socket, denies Python socket creation, and enables no network allowlists. The plugin establishes test-process isolation for Python sockets. Native libraries, subprocesses, and plugin opt-outs are outside that guarantee. Review test markers, fixtures and environment for socket exceptions. Run specialized external tests with explicit authorization and separate evidence. Use temporary directories and scoped environment patches. Restore mutable globals, seed random sources, inject clocks or use narrowly scoped clock fixtures, isolate database state with disposable resources/transactions, and use synchronization primitives with failure-bound timeouts. Never cover flakes with reruns. Triangulate meaningful behavior using normal, boundary, and rejected cases and independent expected results. A defect correction needs a regression case that would fail before the fix.
+The default command explicitly loads pytest-socket, denies Python socket creation, and enables no network allowlists. The plugin establishes test-process isolation for Python sockets. Native libraries, subprocesses, and plugin opt-outs are outside that guarantee. Review test markers, fixtures and environment for socket exceptions. Run specialized external tests with explicit authorization and separate evidence. Apply [ENG-TEST-01](../template/.ai-python/kit/engineering/requirements.md#eng-test-01)
+using pytest temporary directories, scoped environment patches, clock fixtures
+and disposable database resources or transactions. Never use reruns to conceal
+a flake.
 
-Use coverage.py native config in `.ai-python/config/coverage.ini` for line/branch mode, source/include/exclude, and the effective `fail_under`. Clear old measurements and report after each successful deterministic run. Review meaningful uncovered branches and threshold changes. A test suite can be reproducible with a fixed seed, toolchain and input record even when sampled data or scheduling differs in another environment. Default tests must give stable assertions and outcomes under their controlled inputs. Record seeds, dependencies and environment for optional property-based tools such as Hypothesis. [pytest documentation](https://docs.pytest.org/). [pytest-socket](https://github.com/miketheman/pytest-socket). [coverage.py configuration](https://coverage.readthedocs.io/en/latest/config.html).
+Use coverage.py native config in `.ai-python/config/coverage.ini` for line/branch mode, source/include/exclude, and the effective `fail_under`. Clear old measurements and report after each successful deterministic run. Review meaningful uncovered branches and threshold changes. Record seeds, dependencies and environment for optional property-based tools such as Hypothesis. [pytest documentation](https://docs.pytest.org/). [pytest-socket](https://github.com/miketheman/pytest-socket). [coverage.py configuration](https://coverage.readthedocs.io/en/latest/config.html).
 
 ## Maintainability and security
 
-Use Ruff native config for lint/format, dead local code indicators (`F401`, `F841`), cyclomatic complexity (`C901`), and optionally `PLR0912` branches, `PLR0915` statements, and `PLR0913` arguments. Function and module line counts, dead public code, redundant implementations, and premature abstractions are advisory. Give teams optional `[review]` positive integer fields `function_lines` (default 60) and `module_lines` (default 400) as review triggers. Review the reason for complexity and favor cohesive code. Avoid splitting a function merely to satisfy a threshold. [Ruff rule index](https://docs.astral.sh/ruff/rules/).
+Use Ruff native config for lint/format, dead local code indicators (`F401`, `F841`), cyclomatic complexity (`C901`), and optionally `PLR0912` branches, `PLR0915` statements, and `PLR0913` arguments. Function and module line counts, dead public code, redundant implementations, and premature abstractions are advisory. Give teams optional `[review]` positive integer fields `function_lines` (default 60) and `module_lines` (default 400) as review triggers. Review thresholds and cohesion using [ENG-QUAL-01](../template/.ai-python/kit/engineering/requirements.md#eng-qual-01). [Ruff rule index](https://docs.astral.sh/ruff/rules/).
 
-Select Ruff security rules `S102`, `S105`–`S107`, and `S307` as initial controls for risky constructs and hardcoded credentials. Use Gitleaks and the online dependency check specified in [Verification](verification.md). Review input validation, configuration and secret boundaries, justified constants, explicit errors and logging without sensitive data, and the intended public interface. These controls provide signals about specific risks. Security assurance includes review and upstream data freshness.
+Select Ruff security rules `S102`, `S105`–`S107`, and `S307` as initial controls for risky constructs and hardcoded credentials. Use Gitleaks and the online dependency check specified in [Verification](verification.md). Review configuration and secret boundaries, justified constants, explicit errors
+and the public interface under
+[ENG-SEC-01](../template/.ai-python/kit/engineering/requirements.md#eng-sec-01).
+Scope assurance to the actual checks, review and advisory data freshness.
 
 ## Scientific computing
 
-Use explicit physical units at interfaces, in fixtures, and in docstrings. Check dimensional consistency and specify assumptions, validity limits, boundary conditions, and conservation properties where applicable. Prefer stable formulations. Explain floating-point roundoff and choose justified absolute and relative tolerances by scale, units, and conditioning. For example, test a conserved total against an independently calculated expected value and a justified tolerance. A tolerance copied from a current output can hide drift.
-
-Use analytic solutions or independent reference data where available, published provenance for test inputs, and convergence tests for numerical approximations. Record toolchain, algorithm settings, thread counts, seeds, and platform assumptions when results depend on them. Use a project-approved scientific library when warranted. Profile selection adds no required runtime dependency. [Scientific Python Development Guide](https://learn.scientific-python.org/development/).
+Keep the [scientific computing reference](../template/.ai-python/kit/references/scientific.md)
+applicable to the Scientific profile, including adoption. NumPy-style docstrings
+are the profile recommendation. The project selects the effective docstring
+format and approves numerical libraries through Python dependency policy.

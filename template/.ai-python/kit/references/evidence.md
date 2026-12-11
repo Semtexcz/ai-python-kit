@@ -1,15 +1,13 @@
 # Verification evidence
 
-Report evidence for the actual revision or worktree. Do not infer success from missing output.
+Use [ENG-EVID-01](../engineering/requirements.md#eng-evid-01) and the
+[shared evidence record](../engineering/adopt.md#evidence-record).
+Interpret Python results using the fields and stage names below.
 
 ## Status vocabulary
 
-- **Passed**: the check ran and met its contract.
-- **Failed**: a violation, setup error, or execution error.
-- **Skipped**: an explicit mode or applicability decision with a reason.
-- **Not executed**: pending after a failure, cancellation, or lost evidence.
-
-A missing required entry is **not executed**, never passed.
+Use the shared **passed**, **failed**, **skipped** and **not executed** statuses.
+A missing required stage is **not executed**.
 
 ## Required fields
 

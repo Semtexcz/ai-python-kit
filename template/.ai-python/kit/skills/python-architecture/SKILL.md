@@ -5,7 +5,7 @@ description: Select or assess proportionate Python module boundaries, dependency
 
 # Python architecture
 
-Keep the architecture proportional. A boundary needs a current behavior or maintenance reason, not a speculative layer.
+Use the shared [design and architecture card](../../engineering/tasks.md#design-and-architecture). For structural review, open the optional [modularity skill](../../engineering/skills/reviewing-code-modularity-skill/SKILL.md).
 
 ## Selection
 
@@ -23,7 +23,7 @@ Run the architecture stage through the unified check. Add both positive and nega
 
 ## Review
 
-Inspect runtime imports, callbacks, dependency injection, and configuration-based coupling alongside the static graph. Reuse shared behavior. Prefer composition when it keeps behavior simpler. Avoid abstractions that only serve a hypothetical future.
+Inspect Python runtime imports, callbacks, dependency injection, and configuration-based coupling alongside the static graph. Check the project map against actual packaging and entry points.
 
 ## Example
 
