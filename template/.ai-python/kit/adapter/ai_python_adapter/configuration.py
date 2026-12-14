@@ -80,18 +80,26 @@ NATIVE_CONFIG_FILES = (
     "pytest.ini",
     "coverage.ini",
 )
-DUPLICATE_CONFIG_FILES = (
-    "ruff.toml",
-    ".ruff.toml",
-    "mypy.ini",
-    ".flake8",
-    ".coveragerc",
-    ".gitleaks.toml",
-    "importlinter.ini",
-    ".importlinter",
-    "pytest.ini",
-    "tox.ini",
-)
+NATIVE_CONFIG_PATHS = {
+    "ruff": "ruff.toml",
+    "mypy": "mypy.ini",
+    "pytest": "pytest.ini",
+    "coverage": "coverage.ini",
+}
+DUPLICATE_CONFIG_FILES = {
+    "ruff.toml": "ruff.toml",
+    ".ruff.toml": "ruff.toml",
+    "mypy.ini": "mypy.ini",
+    ".flake8": "flake8.ini",
+    ".coveragerc": "coverage.ini",
+    ".gitleaks.toml": "gitleaks.toml",
+    "importlinter.ini": "importlinter.ini",
+    ".importlinter": "importlinter.ini",
+    "pytest.ini": "pytest.ini",
+    "tox.ini": "pytest.ini",
+}
+SUPPORTED_PYTHON_SERIES = ("3.11", "3.12", "3.13", "3.14", "3.15")
+PYTHON_PATCH_PATTERN = re.compile(r"^3\.(11|12|13|14|15)\.(0|[1-9][0-9]*)$")
 PACKAGE_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$")
 VERIFICATION_COMMAND = "just --justfile .ai-python/kit/justfile"
 
@@ -149,28 +157,23 @@ def _string_list(
 
 
 def _known_config_conflicts(root: Path, problems: list[str]) -> None:
-    for name in DUPLICATE_CONFIG_FILES:
+    for name, canonical in DUPLICATE_CONFIG_FILES.items():
         path = root / name
         if path.exists():
             problems.append(
                 f"duplicate native configuration '{name}'; redirect it to "
-                f"{CONFIG_DIR / name} or remove it",
+                f"{CONFIG_DIR / canonical} or remove it",
             )
     pyproject_path = root / "pyproject.toml"
     if pyproject_path.exists():
         pyproject = read_toml(pyproject_path)
         tool = table(pyproject, "tool")
-        for owner, keys in (
-            ("ruff", ("ruff",)),
-            ("mypy", ("mypy",)),
-            ("pytest", ("pytest",)),
-            ("coverage", ("coverage",)),
-        ):
+        for owner, canonical in NATIVE_CONFIG_PATHS.items():
             section = tool.get(owner)
             if isinstance(section, dict) and section:
                 problems.append(
                     f"duplicate [tool.{owner}] in pyproject.toml; move it to "
-                    f".ai-python/config/{keys[0]}.ini or the documented native path",
+                    f"{CONFIG_DIR / canonical} or the documented native path",
                 )
     setup_cfg = root / "setup.cfg"
     if setup_cfg.exists():
@@ -181,6 +184,108 @@ def _known_config_conflicts(root: Path, problems: list[str]) -> None:
                 problems.append(
                     f"duplicate [{section}] in setup.cfg; redirect it to the kit config",
                 )
+
+
+def _declared_python_minimum(pyproject: dict[str, Any], problems: list[str]) -> str | None:
+    requires = table(pyproject, "project").get("requires-python")
+    if not isinstance(requires, str) or not requires.strip():
+        problems.append(
+            "policy: pyproject.toml [project].requires-python must declare a supported minimum",
+        )
+        return None
+    minimum: tuple[int, int] | None = None
+    for clause in requires.split(","):
+        matched = re.fullmatch(r"\s*(>=|~=)\s*(\d+)\.(\d+)(?:\.\d+)?\s*", clause)
+        if matched:
+            candidate = (int(matched.group(2)), int(matched.group(3)))
+            if minimum is None or candidate > minimum:
+                minimum = candidate
+    if minimum is None:
+        problems.append(
+            f"policy: pyproject.toml requires-python '{requires}' must declare a supported "
+            "lower bound such as '>=3.11'",
+        )
+        return None
+    series = f"{minimum[0]}.{minimum[1]}"
+    if series not in SUPPORTED_PYTHON_SERIES:
+        problems.append(
+            f"policy: pyproject.toml requires-python minimum {series} is unsupported; "
+            "supported stable series are 3.11-3.15",
+        )
+        return None
+    return series
+
+
+def _validate_selector_text(selector: str, minimum: str | None, problems: list[str]) -> None:
+    if not PYTHON_PATCH_PATTERN.fullmatch(selector):
+        if selector in SUPPORTED_PYTHON_SERIES:
+            problems.append(
+                f".python-version must select an exact supported CPython patch "
+                f"(3.11-3.15), not minor-only '{selector}'; migrate it explicitly per "
+                ".ai-python/kit/references/engineering-policy.md"
+                "#python-compatibility-and-verification",
+            )
+        elif re.fullmatch(r"3\.\d+\.\d+", selector):
+            problems.append(
+                f"unsupported Python version '{selector}' in .python-version; "
+                "supported stable series are 3.11-3.15",
+            )
+        else:
+            problems.append(
+                f".python-version must select an exact supported CPython patch such as "
+                f"3.15.3; found '{selector}'",
+            )
+        return
+    if minimum is not None:
+        selected_series = ".".join(selector.split(".")[:2])
+        if selected_series < minimum:
+            problems.append(
+                f".python-version selects Python {selector} below the requires-python "
+                f"minimum {minimum}",
+            )
+
+
+def _validate_native_python_targets(root: Path, minimum: str, problems: list[str]) -> None:
+    ruff_path = root / CONFIG_DIR / "ruff.toml"
+    if ruff_path.is_file():
+        actual_target = read_toml(ruff_path).get("target-version")
+        expected_target = f"py{minimum.replace('.', '')}"
+        if actual_target != expected_target:
+            problems.append(
+                f"{CONFIG_DIR / ruff_path.name}: target-version must be "
+                f"'{expected_target}' to match requires-python minimum {minimum}",
+            )
+    mypy_path = root / CONFIG_DIR / "mypy.ini"
+    if mypy_path.is_file():
+        parser = configparser.ConfigParser(interpolation=None)
+        try:
+            parser.read(mypy_path, encoding="utf-8")
+        except configparser.Error as exc:
+            problems.append(f"{CONFIG_DIR / mypy_path.name}: invalid configuration: {exc}")
+        else:
+            actual_version = parser.get("mypy", "python_version", fallback="").strip()
+            if actual_version != minimum:
+                problems.append(
+                    f"{CONFIG_DIR / mypy_path.name}: python_version must be '{minimum}' "
+                    f"to match requires-python minimum {minimum}",
+                )
+
+
+def _validate_python_compatibility(root: Path, problems: list[str]) -> None:
+    pyproject_path = root / "pyproject.toml"
+    minimum = (
+        _declared_python_minimum(read_toml(pyproject_path), problems)
+        if pyproject_path.is_file()
+        else None
+    )
+    selector_path = root / ".python-version"
+    if not selector_path.is_file():
+        problems.append("policy: missing .python-version exact verification selector")
+    else:
+        selector = selector_path.read_text(encoding="utf-8").strip()
+        _validate_selector_text(selector, minimum, problems)
+    if minimum is not None:
+        _validate_native_python_targets(root, minimum, problems)
 
 
 def _package_root(
@@ -467,6 +572,7 @@ def validate_policy(policy: Policy) -> list[str]:
     _known_config_conflicts(policy.root, problems)
     _validate_native_references(policy.root, problems)
     validate_native_docstrings(policy, problems)
+    _validate_python_compatibility(policy.root, problems)
     return problems
 
 
@@ -480,7 +586,10 @@ def _git(target: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def adoption_preflight(target: Path) -> list[str]:
-    """Refuse a dirty, colliding, symlinked, or non-Git adoption target.
+    """Refuse a dirty, colliding, symlinked, or duplicate-config adoption target.
+
+    Checks reuse the read-only native configuration conflict inventory. Tool
+    flags and CI checks remain part of the owner's pre-integration review.
 
     Args:
         target: Existing project directory.
@@ -505,4 +614,5 @@ def adoption_preflight(target: Path) -> list[str]:
             problems.append(f"adoption: reserved path '{relative}' is a symlink")
         elif path.exists():
             problems.append(f"adoption: reserved path '{relative}' already exists")
+    _known_config_conflicts(target, problems)
     return problems

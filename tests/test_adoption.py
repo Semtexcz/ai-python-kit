@@ -92,6 +92,27 @@ def test_preflight_refuses_dirty_colliding_and_symlink_targets(tmp_path: Path) -
     (project / ".ai-python").unlink()
 
 
+def test_preflight_reuses_native_configuration_conflict_inventory(tmp_path: Path) -> None:
+    project = _existing_project(tmp_path)
+    assert _preflight(project).returncode == 0
+
+    (project / "ruff.toml").write_text("line-length = 90\n", encoding="utf-8")
+    result = _preflight(project)
+    assert result.returncode == 1
+    assert "duplicate native configuration 'ruff.toml'" in result.stderr
+    assert ".ai-python/config/ruff.toml" in result.stderr
+    (project / "ruff.toml").unlink()
+
+    with (project / "pyproject.toml").open("a", encoding="utf-8") as handle:
+        handle.write("\n[tool.ruff]\nline-length = 90\n[tool.coverage.run]\nbranch = true\n")
+    result = _preflight(project)
+    assert result.returncode == 1
+    assert "duplicate [tool.ruff] in pyproject.toml" in result.stderr
+    assert ".ai-python/config/ruff.toml" in result.stderr
+    assert "duplicate [tool.coverage] in pyproject.toml" in result.stderr
+    assert ".ai-python/config/coverage.ini" in result.stderr
+
+
 @pytest.mark.e2e
 def test_adoption_preserves_source_tests_instructions_and_gate(tmp_path: Path) -> None:
     if shutil.which("gitleaks") is None:

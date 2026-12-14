@@ -178,6 +178,64 @@ approval_ref = "https://example.invalid/1"
     return "expired on"
 
 
+def _minor_only_selector(project: Path) -> str:
+    (project / ".python-version").write_text("3.12\n", encoding="utf-8")
+    return "must select an exact supported CPython patch"
+
+
+def _unsupported_selector(project: Path) -> str:
+    (project / ".python-version").write_text("3.10.22\n", encoding="utf-8")
+    return "unsupported Python version '3.10.22'"
+
+
+def _missing_selector(project: Path) -> str:
+    (project / ".python-version").unlink()
+    return "missing .python-version exact verification selector"
+
+
+def _selector_older_than_declared_minimum(project: Path) -> str:
+    _replace(
+        project / "pyproject.toml",
+        'requires-python = ">=3.11"',
+        'requires-python = ">=3.12"',
+    )
+    _replace(
+        project / ".ai-python/config/ruff.toml",
+        'target-version = "py311"',
+        'target-version = "py312"',
+    )
+    _replace(
+        project / ".ai-python/config/mypy.ini", "python_version = 3.11", "python_version = 3.12"
+    )
+    (project / ".python-version").write_text("3.11.18\n", encoding="utf-8")
+    return "below the requires-python minimum 3.12"
+
+
+def _ruff_target_mismatch(project: Path) -> str:
+    _replace(
+        project / ".ai-python/config/ruff.toml",
+        'target-version = "py311"',
+        'target-version = "py312"',
+    )
+    return "target-version must be 'py311'"
+
+
+def _mypy_target_mismatch(project: Path) -> str:
+    _replace(
+        project / ".ai-python/config/mypy.ini", "python_version = 3.11", "python_version = 3.12"
+    )
+    return "python_version must be '3.11'"
+
+
+def _unsupported_requires_python(project: Path) -> str:
+    _replace(
+        project / "pyproject.toml",
+        'requires-python = ">=3.11"',
+        'requires-python = ">=3.10"',
+    )
+    return "requires-python minimum 3.10 is unsupported"
+
+
 MUTATIONS: list[tuple[Callable[[Path], str], str]] = [
     (_remove_agents, "missing AGENTS"),
     (_remove_agents_command, "missing command"),
@@ -199,6 +257,13 @@ MUTATIONS: list[tuple[Callable[[Path], str], str]] = [
     (_incompatible_schema, "schema"),
     (_missing_answers_file, "answers"),
     (_expired_exception, "exception expiry"),
+    (_minor_only_selector, "minor-only selector"),
+    (_unsupported_selector, "unsupported selector"),
+    (_missing_selector, "missing selector"),
+    (_selector_older_than_declared_minimum, "selector below minimum"),
+    (_ruff_target_mismatch, "ruff target mismatch"),
+    (_mypy_target_mismatch, "mypy target mismatch"),
+    (_unsupported_requires_python, "unsupported requires-python"),
 ]
 
 

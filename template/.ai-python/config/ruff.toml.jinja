@@ -1,5 +1,5 @@
 # Project-owned Ruff configuration selected explicitly by the kit recipe.
-target-version = "py{{ python_version | replace('.', '') }}"
+target-version = "py{{ python_minimum | replace('.', '') }}"
 line-length = 100
 src = ["{{ source_dir }}", "{{ tests_dir }}"]
 

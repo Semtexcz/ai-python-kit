@@ -16,7 +16,8 @@ pytestmark = pytest.mark.e2e
 def _build_and_install(project: Path, venv: Path) -> None:
     build = run(["uv", "build", "--wheel", "--out-dir", "dist"], cwd=project, env=tool_env())
     assert build.returncode == 0, build.stdout + build.stderr
-    created = run(["uv", "venv", "--python", "3.12", str(venv)], cwd=project, env=tool_env())
+    selector = (project / ".python-version").read_text(encoding="utf-8").strip()
+    created = run(["uv", "venv", "--python", selector, str(venv)], cwd=project, env=tool_env())
     assert created.returncode == 0, created.stdout + created.stderr
     wheels = glob.glob(str(project / "dist" / "*.whl"))
     assert len(wheels) == 1

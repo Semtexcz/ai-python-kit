@@ -4,11 +4,35 @@ set dotenv-load := false
 default:
     @just --list
 
+[private]
+_python:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    selector="$(tr -d '\r\n' < .python-version)"
+    if [[ ! "${selector}" =~ ^3\.(11|12|13|14|15)\.[0-9]+$ ]]; then
+        if [[ "${selector}" =~ ^3\.(11|12|13|14|15)$ ]]; then
+            echo "error: .python-version must pin an exact supported CPython patch (3.11-3.15), not minor-only '${selector}'; migrate it per .ai-python/kit/references/engineering-policy.md#python-compatibility-and-verification" >&2
+        else
+            echo "error: .python-version must pin an exact supported CPython patch (3.11-3.15); found '${selector}'" >&2
+        fi
+        exit 1
+    fi
+    PINNED="$(uv python find --offline "${selector}")" || {
+        echo "error: could not find exact Python ${selector} from .python-version; install it with 'uv python install ${selector}'" >&2
+        exit 1
+    }
+    ACTUAL="$("${PINNED}" -c 'import platform; print(platform.python_version())')"
+    if [[ "${ACTUAL}" != "${selector}" ]]; then
+        echo "error: resolved Python interpreter ${PINNED} reports ${ACTUAL}; .python-version requires exact patch ${selector}" >&2
+        exit 1
+    fi
+    printf '%s\n' "${PINNED}"
+
 # Validate policy and native references without project dependencies.
 validate:
     #!/usr/bin/env bash
     set -euo pipefail
-    PINNED="$(uv python find "$(cat .python-version)")"
+    PINNED="$({{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _python)"
     "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py validate
 
 # Provision the same locked environment used by the offline check.
@@ -29,11 +53,11 @@ _sync connectivity:
         exit 1
     fi
     UV_DETAILS="$(uv --version)"
-    if [[ "${UV_DETAILS}" != "uv 0.13.9" && "${UV_DETAILS}" != "uv 0.13.9 "* ]]; then
-        echo "error: verification requires uv 0.13.9; found ${UV_DETAILS}" >&2
+    if [[ "${UV_DETAILS}" != "uv 0.13.15" && "${UV_DETAILS}" != "uv 0.13.15 "* ]]; then
+        echo "error: verification requires uv 0.13.15; found ${UV_DETAILS}" >&2
         exit 1
     fi
-    PINNED="$(uv python find --offline "$(cat .python-version)")"
+    PINNED="$({{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _python)"
     export UV_PYTHON="${PINNED}"
     adapter() { "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py "$@"; }
 
@@ -114,7 +138,7 @@ check mode="offline":
     if [[ "${MODE}" == "offline" ]]; then
         export UV_OFFLINE=1
     fi
-    PINNED="$(uv python find --offline "$(cat .python-version)")"
+    PINNED="$({{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _python)"
     export UV_PYTHON="${PINNED}"
     {{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _sync offline
     echo "PASS config"

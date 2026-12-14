@@ -108,6 +108,7 @@ def _changed_source(source: Path, *, conflict: bool = False, change_snapshot: bo
             handle.write("\nDifferent fixture snapshot.\n")
     (template / f"{KIT}/new.md").write_text("New managed content.\n", encoding="utf-8")
     (template / "README.md.jinja").unlink()
+    (template / ".python-version.jinja").write_text("3.99.99\n", encoding="utf-8")
     (template / ".python-version.jinja").chmod(0o755)
     for relative in (
         "AGENTS.md.jinja",
@@ -231,6 +232,7 @@ def test_tagged_update_preserves_project_owned_files(tmp_path: Path, mode: str) 
     (project / "AGENTS.md").write_text("Locally owned instructions.\n")
     (project / "tests/test_greeting.py").unlink()
     (project / ".ai-python/config/ruff.toml").write_text("# Local native configuration.\n")
+    (project / ".python-version").write_text("3.12.16\n", encoding="utf-8")
     (project / ".ai-docs").mkdir()
     (project / ".ai-docs/notes").write_text("Other kit.\n")
     (project / "uv.lock").write_text("Consumer lock.\n")
@@ -249,6 +251,7 @@ def test_tagged_update_preserves_project_owned_files(tmp_path: Path, mode: str) 
     result = _procedure(source, project, mode)
     assert result.returncode == 0, result.stdout + result.stderr
     assert _inventory(project, managed=False) == before
+    assert (project / ".python-version").read_text(encoding="utf-8") == "3.12.16\n"
     assert "Tagged update marker." in (project / EVIDENCE).read_text()
     assert (project / KIT / "new.md").read_text() == "New managed content.\n"
     assert yaml.safe_load((project / ANSWERS).read_text())["_commit"] == "v0.2.0"
@@ -261,6 +264,7 @@ def test_tagged_update_preserves_project_owned_files(tmp_path: Path, mode: str) 
     ]
     result = _rollback(source, project, mode)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert (project / ".python-version").read_text(encoding="utf-8") == "3.12.16\n"
     assert _inventory(project, managed=True) == before_update
 
 
@@ -504,6 +508,8 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     assert "engineering/requirements.md" not in old_root
     old_entries = {p.relative_to(project) for p in (project / KIT / "references").glob("*.md")}
     old_entries.update(p.relative_to(project) for p in (project / KIT / "skills").rglob("SKILL.md"))
+    # Owner-reviewed migration from the baseline minor-only selector to an exact patch.
+    (project / ".python-version").write_text("3.15.3\n", encoding="utf-8")
     lock = run(["uv", "lock", "--offline"], cwd=project)
     assert lock.returncode == 0, lock.stdout + lock.stderr
     _commit(project, "record project-owned calibration rules and lock")

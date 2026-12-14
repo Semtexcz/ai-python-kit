@@ -21,6 +21,11 @@ NATIVE_CONFIGS = (
     "pytest.ini",
     "coverage.ini",
 )
+NATIVE_CONFIG_CONTENT = {
+    "ruff.toml": 'target-version = "py312"\n\n[lint.pydocstyle]\nconvention = "google"\n',
+    "mypy.ini": "[mypy]\npython_version = 3.12\n",
+    "flake8.ini": "[flake8]\nstyle = google\n",
+}
 VERIFICATION_COMMAND = "just --justfile .ai-python/kit/justfile"
 
 
@@ -79,11 +84,14 @@ def write_full_project(
     """Create a minimal valid project layout for adapter unit tests."""
     (root / ".ai-python/config").mkdir(parents=True)
     for name in NATIVE_CONFIGS:
-        (root / ".ai-python/config" / name).write_text("\n", encoding="utf-8")
+        (root / ".ai-python/config" / name).write_text(
+            NATIVE_CONFIG_CONTENT.get(name, "\n"), encoding="utf-8"
+        )
     (root / ".ai-python/policy.toml").write_text(policy, encoding="utf-8")
     (root / ".copier-answers.ai-python-kit.yml").write_text("schema: 1\n", encoding="utf-8")
     (root / "AGENTS.md").write_text(VERIFICATION_COMMAND + "\n", encoding="utf-8")
     (root / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    (root / ".python-version").write_text("3.12.16\n", encoding="utf-8")
     (root / "docs").mkdir()
     (root / "docs/architecture.md").write_text("Boundary.\n", encoding="utf-8")
     package_dir = root / "src" / package

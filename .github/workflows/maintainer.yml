@@ -14,13 +14,27 @@ concurrency:
 
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.11.18"
+            minimum: "3.11"
+          - python: "3.12.16"
+            minimum: "3.12"
+          - python: "3.13.18"
+            minimum: "3.13"
+          - python: "3.14.11"
+            minimum: "3.14"
+          - python: "3.15.3"
+            minimum: "3.15"
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
     env:
-      UV_PYTHON: "3.12.13"
+      UV_PYTHON: ${{ matrix.python }}
       UV_LINK_MODE: copy
       CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -33,7 +47,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.15"
           enable-cache: true
 
       - name: Verify the source and install pinned tools
@@ -41,7 +55,7 @@ jobs:
           git rev-parse HEAD
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
           git cat-file -e 'e589afccd401abf399e196d1437f511e341d752c^{commit}'
-          uv python install "$UV_PYTHON"
+          uv python install "$UV_PYTHON" 3.15.3
           uv sync --locked
           uv tool install 'skills-ref @ git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref'
           tools_dir="$RUNNER_TEMP/kit-bin"
@@ -71,6 +85,24 @@ jobs:
         env:
           UV_OFFLINE: "1"
         run: uv run --locked pytest -m 'e2e and not network' --junitxml="$RUNNER_TEMP/rendered.xml"
+
+      - name: Verify a rendered consumer on the matrix Python
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          uv run --locked --no-sync copier copy --defaults \
+            --vcs-ref "$CANDIDATE_SHA" \
+            -d "python_minimum=${{ matrix.minimum }}" \
+            -d "python_version=${{ matrix.python }}" \
+            . "$scratch/project"
+          cd "$scratch/project"
+          uv lock
+          just --justfile .ai-python/kit/justfile --working-directory . provision
+          just --justfile .ai-python/kit/justfile --working-directory . check
+          actual="$(.ai-python/.venv/bin/python -c 'import platform; print(platform.python_version())')"
+          test "$actual" = "${{ matrix.python }}"
+          test "$(cat .python-version)" = "${{ matrix.python }}"
 
       - name: Validate shipped Agent Skills
         run: just validate-skills

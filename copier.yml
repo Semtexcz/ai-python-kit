@@ -58,13 +58,24 @@ package:
   validator: >-
     {% if not (package | regex_search('^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$')) %}package must be a lowercase dotted Python identifier{% endif %}
 
-python_version:
+python_minimum:
   type: str
-  help: Minimum and verification Python version.
+  help: Minimum supported Python series for requires-python and tool compatibility.
   choices:
     - "3.11"
     - "3.12"
-  default: "3.12"
+    - "3.13"
+    - "3.14"
+    - "3.15"
+  default: "3.11"
+
+python_version:
+  type: str
+  help: Exact CPython patch used by local verification and consumer CI (.python-version).
+  default: "3.15.3"
+  validator: >-
+    {% set match = python_version | regex_search('^3\.(11|12|13|14|15)\.([0-9]+)$') %}
+    {% if not match %}python_version must be an exact supported CPython patch version (3.11-3.15), for example 3.15.3{% elif python_version.split('.')[:2] | join('.') < python_minimum %}python_version must be at least the declared python_minimum {{ python_minimum }}{% endif %}
 
 creation_mode:
   type: str
