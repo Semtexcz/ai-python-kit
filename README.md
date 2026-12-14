@@ -2,9 +2,10 @@
 
 AI Python Kit is a toolkit for maintainers and coding agents who want consistent engineering quality in new and existing Python projects. It combines project-owned policy, a Copier overlay, existing verification tools, portable Agent Skills, and review based on evidence.
 
-**Status** · PY-M3A technical candidate. The [implementation report](docs/m3a-report.md)
-records the remediation and verification. Independent PY-M3B acceptance and
-release decisions remain separate milestones.
+**Status** · PY-M3C final acceptance remediation candidate. The [M3C report](docs/m3c-report.md)
+records the B01–B03 corrections, verification and hosted matrix evidence. The
+[PY-M3B acceptance](docs/m3b-acceptance.md) records the prior findings and
+release hold; independent re-review and release decisions remain separate.
 
 The kit supports project initialization, adoption, and tagged updates with Copier. Composable profiles guide engineering choices. The local and CI workflow runs the same checks, and maintainers retain authority over policy exceptions and acceptance.
 
@@ -24,6 +25,9 @@ The kit supports project initialization, adoption, and tagged updates with Copie
 | [Implementation plan](docs/implementation-plan.md) | M0–M3 scope and exit criteria |
 | [M0 report](docs/m0-report.md) | Readiness verdict, traceability, and open risks |
 | [M1/M2 report](docs/m1-m2-report.md) | Implementation, traceability, evidence, and M3 handoff |
+| [M3A report](docs/m3a-report.md) | Technical remediation and independent acceptance handoff |
+| [M3B acceptance](docs/m3b-acceptance.md) | Independent MVP acceptance findings |
+| [M3C report](docs/m3c-report.md) | Final acceptance remediation, verification, and hosted matrix evidence |
 
 ## Repository layout
 
