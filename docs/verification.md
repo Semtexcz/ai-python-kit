@@ -16,11 +16,15 @@ The project can expose a root alias that delegates to this command. The default 
 just --justfile .ai-python/kit/justfile --working-directory . provision
 ```
 
-Install the interpreter named by `.python-version` and create or review
-`uv.lock` first. The generated workflows run this provisioning command
-before their verification job step. Provisioning and verification share one
-locked sync recipe and the same reserved group, selected groups and extras.
-Provisioning can fetch missing build and package artifacts. The default gate
+Install the exact interpreter named by `.python-version` and create or review
+`uv.lock` first. `.python-version` must contain an exact supported CPython
+patch (3.11–3.15); minor-only selectors fail configuration, and the recipe
+rejects any resolved interpreter whose reported patch differs. Local
+verification and consumer CI both select the same exact patch from that file.
+The generated workflows run this provisioning command before their
+verification job step. Provisioning and verification share one locked sync
+recipe and the same reserved group, selected groups and extras. Provisioning
+can fetch missing build and package artifacts. The default gate
 sets `UV_OFFLINE=1` and reuses the warmed cache. A cold or incomplete cache
 fails configuration and points to provisioning. A stale lock must be reviewed
 and refreshed before either route can use it.
@@ -52,10 +56,13 @@ The recipe emits `PASS <stage>`, `FAIL <stage> exit=<code>`, `SKIP <subcheck> (<
 The online stage exports the runtime graph with selected extras and the verification graph with the reserved and selected groups, then audits both with `pip-audit --no-deps --disable-pip --strict`. An empty runtime graph is valid for a project without runtime declarations; malformed, skipped, or unavailable provider data fails the adapter check. `lint-imports --config` remains the documented command even though Import Linter 2.17 emits a deprecation warning for that flag.
 
 The [maintainer workflow](../.github/workflows/maintainer.yml) checks out the
-exact PR head with full history. It runs `just check`, the deterministic E2E
-selection and `just validate-skills` after online cache provisioning. It
-requires both test suites to execute without skips. Hosted consumer CI evidence
-is collected separately.
+exact PR head with full history. Its matrix covers stable CPython 3.11–3.15
+with the verified latest patches for each supported series. It runs
+`just check`, the deterministic E2E selection, a rendered consumer check on
+the matrix interpreter and `just validate-skills` after online cache
+provisioning. It requires both test suites to execute without skips. Hosted
+consumer CI for an adopted or pre-existing repository remains separate
+evidence.
 
 The implementation uses a fixed recipe sequence and native exit codes. Stop at the first failed required stage, including tool errors or unavailable required data. Emit one status per stage and subcheck when its outcome can differ. **Passed** means the check ran successfully. **Failed** includes a violation, setup or execution error. **Skipped** is an explicit mode or applicability decision with a reason, such as live data in the default mode. **Not executed** means left pending after failure, cancellation, or loss of required evidence. Never infer a passing stage from absent output. Return zero only if every required check passed and the only skips were valid for the mode. Report the failed stage's exit code. CI cancellation or a process kill may omit the footer. Treat absent required entries as not executed.
 

@@ -1,14 +1,17 @@
 # Toolchain evidence
 
-Pinned releases selected for M1/M2 and validated locally on Linux with Python 3.12.16. License identifiers come from package metadata or the upstream repository at the reviewed revision. A release record still needs the maintainer's license and notice review.
+Pinned releases validated on Linux x86-64 with stable CPython 3.11.18,
+3.12.16, 3.13.18, 3.14.11, and 3.15.3. License identifiers come from package
+metadata or the upstream repository at the reviewed revision. A release record
+still needs the maintainer's license and notice review.
 
 ## Pins
 
 | Tool | Version | License | Source and install |
 | --- | --- | --- | --- |
-| Python | 3.12.16 reference; 3.11 minimum | PSF-2.0 | uv-managed CPython or system interpreter |
+| Python | 3.15.3 default verification; supported series 3.11–3.15 (3.11.18, 3.12.16, 3.13.18, 3.14.11, 3.15.3 verified); `>=3.11` default compatibility | PSF-2.0 | uv-managed CPython or system interpreter |
 | Copier | 9.19.1 | MIT | PyPI: `uv tool install copier==9.19.1` |
-| uv | 0.13.9 | MIT OR Apache-2.0 | Astral release / uv installer |
+| uv | 0.13.15 | MIT OR Apache-2.0 | Astral release / uv installer |
 | uv_build | 0.13.9 | MIT OR Apache-2.0 | PyPI build requirement |
 | Ruff | 0.17.6 | MIT | PyPI `ruff==0.17.6` |
 | mypy | 2.4.1 | MIT | PyPI `mypy==2.4.1` |
@@ -29,23 +32,39 @@ Pinned releases selected for M1/M2 and validated locally on Linux with Python 3.
 
 The generated project pins the verification group exactly and lets `uv.lock` record the transitive graph. Copier, just, Gitleaks, and `skills-ref` are standalone tools, not runtime project dependencies.
 
+The Python patch list was verified against the upstream [Python downloads and
+release API](https://www.python.org/downloads/) ([Python 3.15.3 release
+record](https://www.python.org/api/v2/downloads/release/?name=Python%203.15.3))
+and matching python-build-standalone archives on 2026-12-14. uv was advanced
+from 0.13.9 to 0.13.15 because 0.13.9 could not download the current stable
+3.14.11 and 3.15.3 CPython archives; 0.13.15 installs all five verified
+patches and accepts the existing lock unchanged. All other pinned
+verification tools were tested on all five patches; Ruff 0.17.6 accepts
+`py311` through `py315` targets, mypy 2.4.1 accepts `python_version` 3.11
+through 3.15, and the remaining tool wheels install and execute on all five
+interpreters. `uv_build` 0.13.9 builds a wheel on CPython 3.15.3, so no
+change was necessary there.
+
 The maintained consumer gate checks the reserved group's exact declarations,
 uses uv to establish lock freshness and synchronize the selected resolution,
 and checks the resulting distributions via `importlib.metadata`. It also
 checks the executing versions of uv and just during configuration and Gitleaks
 during the secrets stage. Copier and skills-ref have separate bootstrap pins.
-Generated projects seed the pinned `uv_build` requirement. An adopted
-project retains its reviewed build backend. The maintainer GitHub workflow
-pins CPython 3.12.13, uses the committed tool lock and the reviewed bootstrap
-actions, and verifies the Gitleaks archive digest.
+Generated projects seed the pinned `uv_build` requirement and an exact
+`.python-version` patch. An adopted project retains its reviewed build
+backend. The maintainer GitHub workflow runs a matrix over CPython
+3.11.18, 3.12.16, 3.13.18, 3.14.11, and 3.15.3 with uv 0.13.15, uses the
+committed tool lock and reviewed bootstrap actions, verifies the Gitleaks
+archive digest, and renders a consumer project on each matrix interpreter.
 
 ## Commands and observed behavior
 
 | Probe | Result |
 | --- | --- |
 | `copier copy --defaults`, then `copier update --vcs-ref TAG --conflict rej --skip-answered` between local tags | Refreshes answers and surfaces a `.rej` on overlapping managed content. Use the [scoped staged update](lifecycle.md#update) for consumer ownership protection. No Copier tasks are needed. |
-| `copier copy -d creation_mode=adopt` | Renders overlay, policy, native config, bootstrap, and lineage only; root seed files are excluded. |
-| Kit `provision` and `check` | Both use `uv lock --check` and `uv sync --locked --no-default-groups` with the same policy-generated group and extra flags. Check sync runs with `UV_OFFLINE=1`. A stale lock fails in either route. |
+| `copier copy -d creation_mode=adopt` | Renders overlay, policy, native config, bootstrap, and lineage only; root seed files including `.python-version` are excluded. |
+| `just --justfile .ai-python/kit/justfile --working-directory . validate` | Resolves the exact `.python-version` patch, rejects minor-only selectors or resolved patch drift, and validates policy alongside Ruff/mypy targets matching the `requires-python` minimum. |
+| Kit `provision` and `check` | Both use `uv lock --check` and `uv sync --locked --no-default-groups` with the same policy-generated group and extra flags. Check sync runs with `UV_OFFLINE=1`. A stale lock fails in either route. Both resolve the same exact `.python-version` interpreter as consumer CI. |
 | `uv export --locked --no-default-groups --no-dev --no-emit-project --no-hashes --format requirements-txt` | Exports runtime and verification graphs for auditing. An empty runtime graph is valid for a project without runtime declarations. |
 | `ruff format --check`, `ruff check` with explicit config | Detects formatting, lint, complexity, suppression-code, and security rules at the configured thresholds. |
 | `mypy --config-file` with standard and strict seeds | Enforces typed production definitions, check-untyped bodies, implicit optional, unused ignores, redundant casts, and explicit `Any` at strict. |
@@ -67,4 +86,9 @@ actions, and verifies the Gitleaks archive digest.
 - pydoclint checks structure and names, not whether the described behavior, units, or assumptions are correct.
 - deptry uses static import scanning; plugins, subprocess use, and dynamic imports need review.
 - pip-audit results depend on the provider and time of the run. Offline mode does not claim current advisory status.
-- The supported acceptance target is Linux with Python 3.12. Python 3.11 is the declared minimum but is not yet in the executed matrix.
+- The supported acceptance target is Linux with stable CPython series
+  3.11–3.15; the maintainer matrix executes the verified patch releases on
+  Linux x86-64. Non-Linux platforms, other architectures, free-threaded builds,
+  pre-release interpreters, and pre-existing consumer pilot coverage on every
+  series remain unverified. Existing minor-only `.python-version` consumers
+  must complete the [explicit migration](lifecycle.md#migrate-existing-python-version-selectors).

@@ -4,8 +4,8 @@ Operational procedures for initialization, adoption, updates, and rollback. The 
 
 ## Prerequisites
 
-- Linux, Git, and Python 3.11 or newer. Python 3.12 is the reference interpreter.
-- Copier 9.19.1, uv 0.13.9, just 1.59.0, and Gitleaks 8.30.1. See [toolchain](toolchain.md).
+- Linux and Git. Supported stable CPython series are 3.11 through 3.15; new projects default to `.python-version` `3.15.3` with `requires-python = ">=3.11"`.
+- Copier 9.19.1, uv 0.13.15, just 1.59.0, and Gitleaks 8.30.1. See [toolchain](toolchain.md).
 - A clean Git checkpoint for adoption and update work.
 
 The template requires no Copier tasks, migrations, custom Jinja extensions, or trust flag.
@@ -60,7 +60,7 @@ Run the read-only preflight from the project root, using the adapter from the sc
 python ADOPTION-SCRATCH/.ai-python/kit/adapter/ai_python_policy.py adoption-preflight .
 ```
 
-The preflight refuses a dirty worktree, an existing `.ai-python` namespace or answers file, and symlink collisions. It does not copy files.
+The preflight refuses a dirty worktree, an existing `.ai-python` namespace or answers file, symlink collisions, and duplicate root native configuration files or `pyproject.toml` tool sections using the same read-only conflict inventory as validation. It does not copy files. It does not inventory tool flags, ordinary CI settings, or project-specific overrides; review those project-owned files in the separate pre-integration review below.
 
 Compare the proposal and resolve conflicts before integration:
 
@@ -80,7 +80,8 @@ Integrate only the reserved overlay:
   same pinned tools, provisioning command, and verification gate.
 - Create `docs/architecture.md` from `bootstrap/adopt/architecture.md` or point `[architecture].reference` at an existing document.
 - Add the reserved `ai-python-kit` group and explicit native configuration ownership to `pyproject.toml` in a separately reviewed change.
-- Preflight duplicate root Ruff, mypy, Flake8, pytest, coverage, Import Linter, and Gitleaks configuration. Redirect consumers to `.ai-python/config/` or the kit entry point before activation.
+- Resolve duplicate root Ruff, mypy, Flake8, pytest, coverage, Import Linter, and Gitleaks configuration reported by preflight or validation. Redirect consumers to `.ai-python/config/` or the kit entry point before activation. Separately review tool flags, existing CI checks, root `ruff.toml`/`pyproject.toml` tool sections, and the exact `.python-version` patch.
+- Migrate any minor-only `.python-version` selector and obsolete `D1` docstring suppressions as described in [the Python migration notes](#migrate-existing-python-version-selectors) and [Ruff D1 suppressions](#migrate-ruff-d1-suppressions).
 
 Adoption never rewrites existing source or tests. Configuration conflicts are explicit merge decisions.
 
@@ -428,6 +429,23 @@ before making it active. In particular, restore the former route if the
 target predates the shared snapshot or policy map. The staged managed
 rollback only restores the update's overlay and answers. It leaves the
 project-owned migration to the consumer owner.
+
+## Migrate existing Python version selectors
+
+Earlier renders used a minor-only `.python-version` such as `3.12` for both compatibility and verification. The kit now separates the application compatibility floor in `pyproject.toml` `[project].requires-python` from the exact verification patch in `.python-version`. Minor-only selectors fail configuration with an exact-patch migration diagnostic; updates preserve `.python-version` as project-owned data, so the migration is an explicit owner change.
+
+1. Choose and review an exact supported CPython patch (3.11–3.15), for example the current default `3.15.3` or the latest reviewed patch for the project's series. Verify it against the [Python release files](https://www.python.org/downloads/) and install it with `uv python install X.Y.Z`.
+2. Replace `.python-version` with that exact patch. Keep `requires-python` as the declared application compatibility floor unless compatibility intentionally changes.
+3. Confirm `.ai-python/config/ruff.toml` `target-version` and `.ai-python/config/mypy.ini` `python_version` match the lower bound of `requires-python`, not the verification patch. For example, `requires-python = ">=3.11"` uses `target-version = "py311"` and `python_version = 3.11` while `.python-version` may be `3.15.3`.
+4. Refresh `uv.lock` only if compatibility declarations or dependencies changed, review the resulting diff, and run `provision` and the canonical `check`. Local verification and consumer CI both install or resolve the exact selector and reject patch drift.
+
+## Migrate Ruff D1 suppressions
+
+The canonical lint stage excludes Ruff `D1` presence rules because the adapter AST check enforces mandatory docstrings for the policy scope; pydoclint still checks structured signatures. An existing valid suppression for a disabled presence rule, such as `# noqa: D100`, now fails with `RUF100 [*] Unused noqa directive (non-enabled: D100)`. The later gate protects the live checkout because the staged update stops at lint.
+
+1. Review each `D1`/`D417` `# noqa` directive in the consumer diff. When the adapter presence gate and pydoclint already cover the declaration, remove the redundant directive in an owner-reviewed project change.
+2. If removal cannot be completed immediately, approve a narrowly scoped native exception or scoped ignore with exact rule, target, owner and expiry under [exceptions](#exceptions). Do not re-enable `D1`, disable `RUF100`, or weaken the docstring presence check.
+3. Re-run the canonical check in staging and review the exact owner-approved tree before promotion.
 
 ## Exceptions
 

@@ -24,6 +24,16 @@ Reviewed upstream recommendations remain advisory.
 
 Do not duplicate these settings in a second file. The unified check passes native paths explicitly.
 
+## Python compatibility and verification
+
+`pyproject.toml` `[project].requires-python` declares the application compatibility floor. Supported stable CPython series are 3.11 through 3.15; new projects default to `>=3.11` compatibility and an exact `3.15.3` verification selector. The project-owned `.python-version` selects the exact CPython patch used by local verification and consumer CI. It must contain an exact supported patch such as `3.15.3`; minor-only selectors such as `3.12` are rejected. Compatibility-sensitive native tools follow the declared minimum: Ruff `target-version` (`py311` through `py315`) and mypy `python_version` match the lower bound in `requires-python`, not the `.python-version` patch. The kit recipe resolves the installed interpreter from `.python-version` and rejects a resolved interpreter whose reported patch differs.
+
+To migrate an existing minor-only selector: choose and review an exact patch for the supported series, install it with `uv python install X.Y.Z`, replace `.python-version` with that exact patch, leave `requires-python` as the application compatibility declaration unless compatibility intentionally changes, align Ruff and mypy targets with that declared minimum, refresh the lock only when compatibility declarations change, and run provision and check. Copier updates preserve the project-owned `.python-version` selector.
+
+## Ruff presence rules and D1/RUF100 migration
+
+The canonical lint invocation excludes Ruff's `D1` presence family and `D417` because the adapter AST check owns mandatory docstring presence for the policy scope and pydoclint owns structured signatures. Existing source suppressions for those presence rules, such as `# noqa: D100`, are now redundant and Ruff reports `RUF100 [*] Unused noqa directive (non-enabled: D100)`. Do not re-enable `D1` or disable `RUF100` or the presence gate. Remove the obsolete `D1` directive in an owner-reviewed change, or approve a narrowly scoped temporary native exception with exact rule, target, owner and expiry. A missing docstring for an in-scope declaration still fails the docstring presence stage.
+
 ## Architecture
 
 Apply [ENG-ARCH-01](../engineering/requirements.md#eng-arch-01) and

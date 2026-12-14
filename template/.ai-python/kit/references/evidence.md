@@ -25,7 +25,7 @@ A missing required stage is **not executed**.
 ```text
 Revision: 4f2c1a9 (dirty: no)
 Policy schema: 1; template: v0.1.0
-Python: 3.12.16; uv: 0.13.9; just: 1.59.0; Gitleaks: 8.30.1
+Python: 3.15.3; uv: 0.13.15; just: 1.59.0; Gitleaks: 8.30.1
 Command: just --justfile .ai-python/kit/justfile --working-directory . check
 
 PASS config

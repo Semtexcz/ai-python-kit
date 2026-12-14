@@ -77,7 +77,11 @@ Set `[docstrings].format` to `google`, `numpy`, `sphinx`, or `pep257`. PEP 257 d
 - The presence gate inspects module-level definitions and class bodies with a narrow Python AST adapter, including async variants. Recognize literal property decorators `property`, `cached_property`, and accessor decorators, count an accessor as documented through its property's getter, and normalize overloads to their concrete definition when present. Nested helper functions, generated declarations, dynamically attached methods, and inherited docs need review where relevant. Require a nonempty docstring for matching objects and reject empty or omitted scope. Ruff checks common formatting rules such as D205, D209, D210, and D300, with additional convention-compatible rules owned by native config. The canonical Ruff invocation excludes D1 presence rules and D417 parameter
 documentation. The AST check applies the selected presence scope, including for
 consumers retaining an older project-owned Ruff seed. pydoclint checks
-structured signatures.
+structured signatures. Existing D1 suppressions such as `# noqa: D100` become
+Ruff RUF100 unused directives under this invocation; migrate them by removing
+the redundant directive or approving a narrowly scoped native exception
+without re-enabling D1 or disabling RUF100. See the [Ruff D1 migration
+procedure](lifecycle.md#migrate-ruff-d1-suppressions).
 - Run pydoclint as a required Flake8 plugin on regular Python files in the configured source roots and test roots when `tests` is selected, including in-progress source. Select only docstring diagnostics. Seed `DOC001`, `DOC002`, `DOC101`–`DOC104`, `DOC201`, `DOC202`, and `DOC402` in `.ai-python/config/flake8.ini`. Use the matching native pydoclint style
 and set Ruff's convention to `google`, `numpy`, or `pep257` for the
 corresponding format. Sphinx uses Ruff's `pep257` conventions and pydoclint's
