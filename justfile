@@ -24,6 +24,10 @@ provision-rendered-tests:
     scratch="$(mktemp -d)"
     trap 'rm -rf -- "${scratch}"' EXIT
     uv run --locked --no-sync copier copy --defaults --vcs-ref "$(git rev-parse HEAD)" . "${scratch}/project"
+    # Warm lock metadata for the historical >=3.12 lifecycle fixture as well.
+    uv run --locked --no-sync copier copy --defaults --vcs-ref "$(git rev-parse HEAD)" \
+        -d python_minimum=3.12 -d "python_version=$(<"${scratch}/project/.python-version")" \
+        . "${scratch}/baseline-project"
     uv run --locked --no-sync python - "${scratch}/project" <<'PY'
     import sys
     from pathlib import Path
@@ -38,6 +42,10 @@ provision-rendered-tests:
         {{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . provision
         # The dependency-mutation tests exercise these exact releases.
         uv pip install --target "${scratch}/fixtures" requests==2.34.2 typing-extensions==4.16.0
+    )
+    (
+        cd "${scratch}/baseline-project"
+        UV_PYTHON="$(uv python find "$(<"${scratch}/project/.python-version")")" uv lock
     )
 
 # Validate every shipped skill with the pinned reference validator.
