@@ -8,7 +8,8 @@ default:
 _python:
     #!/usr/bin/env bash
     set -euo pipefail
-    selector="$(tr -d '\r\n' < .python-version)"
+    selector="$(<.python-version)"
+    selector="${selector%$'\r'}"
     if [[ ! "${selector}" =~ ^3\.(11|12|13|14|15)\.[0-9]+$ ]]; then
         if [[ "${selector}" =~ ^3\.(11|12|13|14|15)$ ]]; then
             echo "error: .python-version must pin an exact supported CPython patch (3.11-3.15), not minor-only '${selector}'; migrate it per .ai-python/kit/references/engineering-policy.md#python-compatibility-and-verification" >&2
