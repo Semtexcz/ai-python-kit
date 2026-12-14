@@ -32,7 +32,7 @@ To migrate an existing minor-only selector: choose and review an exact patch for
 
 ## Ruff presence rules and D1/RUF100 migration
 
-The canonical lint invocation excludes Ruff's `D1` presence family and `D417` because the adapter AST check owns mandatory docstring presence for the policy scope and pydoclint owns structured signatures. Existing source suppressions for those presence rules, such as `# noqa: D100`, are now redundant and Ruff reports `RUF100 [*] Unused noqa directive (non-enabled: D100)`. Do not re-enable `D1` or disable `RUF100` or the presence gate. Remove the obsolete `D1` directive in an owner-reviewed change, or approve a narrowly scoped temporary native exception with exact rule, target, owner and expiry. A missing docstring for an in-scope declaration still fails the docstring presence stage.
+The canonical lint invocation excludes Ruff's `D1` presence family and `D417` because the adapter AST check owns mandatory docstring presence for the policy scope and pydoclint owns structured signatures. Existing source suppressions for those presence rules, such as `# noqa: D100`, are now redundant. When RUF100 is enabled by the project-owned Ruff configuration, the canonical lint invocation reports `RUF100 [*] Unused noqa directive (non-enabled: D100)`. Do not re-enable `D1` or disable `RUF100` or the presence gate. Remove the obsolete `D1` directive in an owner-reviewed change, or approve a narrowly scoped temporary native exception with exact rule, target, owner and expiry. A missing docstring for an in-scope declaration still fails the docstring presence stage.
 
 ## Architecture
 

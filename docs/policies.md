@@ -78,10 +78,10 @@ Set `[docstrings].format` to `google`, `numpy`, `sphinx`, or `pep257`. PEP 257 d
 documentation. The AST check applies the selected presence scope, including for
 consumers retaining an older project-owned Ruff seed. pydoclint checks
 structured signatures. Existing D1 suppressions such as `# noqa: D100` become
-Ruff RUF100 unused directives under this invocation; migrate them by removing
-the redundant directive or approving a narrowly scoped native exception
-without re-enabling D1 or disabling RUF100. See the [Ruff D1 migration
-procedure](lifecycle.md#migrate-ruff-d1-suppressions).
+redundant and are reported as Ruff RUF100 unused directives when RUF100 is
+enabled; migrate them by removing the redundant directive or approving a
+narrowly scoped native exception without re-enabling D1 or disabling RUF100.
+See the [Ruff D1 migration procedure](lifecycle.md#migrate-ruff-d1-suppressions).
 - Run pydoclint as a required Flake8 plugin on regular Python files in the configured source roots and test roots when `tests` is selected, including in-progress source. Select only docstring diagnostics. Seed `DOC001`, `DOC002`, `DOC101`–`DOC104`, `DOC201`, `DOC202`, and `DOC402` in `.ai-python/config/flake8.ini`. Use the matching native pydoclint style
 and set Ruff's convention to `google`, `numpy`, or `pep257` for the
 corresponding format. Sphinx uses Ruff's `pep257` conventions and pydoclint's

@@ -441,7 +441,7 @@ Earlier renders used a minor-only `.python-version` such as `3.12` for both comp
 
 ## Migrate Ruff D1 suppressions
 
-The canonical lint stage excludes Ruff `D1` presence rules because the adapter AST check enforces mandatory docstrings for the policy scope; pydoclint still checks structured signatures. An existing valid suppression for a disabled presence rule, such as `# noqa: D100`, now fails with `RUF100 [*] Unused noqa directive (non-enabled: D100)`. The later gate protects the live checkout because the staged update stops at lint.
+The canonical lint stage excludes Ruff `D1` presence rules because the adapter AST check enforces mandatory docstrings for the policy scope; pydoclint still checks structured signatures. An existing valid suppression for a disabled presence rule, such as `# noqa: D100`, becomes redundant and, when RUF100 is enabled by the project-owned Ruff configuration as in the M3B pilot, fails with `RUF100 [*] Unused noqa directive (non-enabled: D100)`. The later gate protects the live checkout because the staged update stops at lint.
 
 1. Review each `D1`/`D417` `# noqa` directive in the consumer diff. When the adapter presence gate and pydoclint already cover the declaration, remove the redundant directive in an owner-reviewed project change.
 2. If removal cannot be completed immediately, approve a narrowly scoped native exception or scoped ignore with exact rule, target, owner and expiry under [exceptions](#exceptions). Do not re-enable `D1`, disable `RUF100`, or weaken the docstring presence check.
