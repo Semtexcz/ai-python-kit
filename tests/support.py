@@ -36,8 +36,11 @@ def run(
     env: dict[str, str] | None = None,
     timeout: int = 300,
 ) -> subprocess.CompletedProcess[str]:
-    """Run a command with captured output."""
+    """Run a command with captured output and consumer-local Python selection."""
     merged = os.environ.copy()
+    # Maintainer CI uses UV_PYTHON for its own matrix interpreter. Rendered
+    # consumer commands must resolve their project-owned selector instead.
+    merged.pop("UV_PYTHON", None)
     merged.update(env or {})
     merged["UV_LINK_MODE"] = "copy"
     return subprocess.run(
