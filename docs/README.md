@@ -1,66 +1,54 @@
 # AI Python Kit documentation
 
-This page routes readers and agents to the page or evidence they need. Follow the row
-that matches your topic and reader need; do not read the whole repository by default.
-The toolkit's canonical evidence policy lives outside this subtree in
-[.ai-docs/policy.md](../.ai-docs/policy.md) and is not duplicated here.
+This is the canonical documentation index for readers and agents. Start with the
+current contract or task route below; historical reports and revision-bound evidence
+live separately in the [history index](history/README.md). The managed documentation
+evidence policy is [.ai-docs/policy.md](../.ai-docs/policy.md), and project-specific
+context is in [.ai-docs/project.md](../.ai-docs/project.md).
 
-## Routes
+For the project's purpose and boundaries, see [Project intent](../PROJECT_INTENT.md).
+Repository agent rules are in [AGENTS.md](../AGENTS.md).
+
+## Current documentation
 
 | Topic | Reader need/type | Audience | Path | Evidence entry point |
 | --- | --- | --- | --- | --- |
-| Update or add documentation | How-to | Contributors and agents | [how-to/update-documentation.md](how-to/update-documentation.md) | [.ai-docs/policy.md](../.ai-docs/policy.md) |
-| Documentation rules, claim evidence, review outcomes | Reference | Contributors and reviewers | [reference/documentation-policy.md](reference/documentation-policy.md) | [.ai-docs/policy.md](../.ai-docs/policy.md) |
-| Project purpose, audience, terminology, evidence locations | Reference | Maintainers and agents | [.ai-docs/project.md](../.ai-docs/project.md) | The inspected sources listed there |
-| Documentation workflows for agents | Reference | Agents and maintainers | [.ai-docs/skills/README.md](../.ai-docs/skills/README.md) | Each skill's linked policy and assets |
-| Documentation validation commands | Reference | Maintainers and CI | [.ai-docs/README.md](../.ai-docs/README.md) | `.ai-docs/pre-commit-config.yaml` and tool configs |
+| Start, adopt, update, roll back, or migrate a Python project | How-to | Maintainers and project users | [Project lifecycle](how-to/lifecycle.md) | [MVP architecture](architecture/mvp.md#lifecycle) and [lifecycle tests](../tests/test_lifecycle.py) |
+| Update or add a documentation page | How-to | Contributors and agents | [Update the documentation](how-to/update-documentation.md) | [.ai-docs/policy.md](../.ai-docs/policy.md) |
+| v0.1.0 product contract, ownership, profiles, and workflows | Architecture/reference | Maintainers and project users | [MVP architecture and lifecycle](architecture/mvp.md) | [Project intent](../PROJECT_INTENT.md) and linked tests |
+| Approved composition boundaries and the Engineering Kit export identity | Architecture/decision | Maintainers and reviewers | [M2.5 migration decision](architecture/m2.5-migration-plan.md) | Linking sources in the decision and [snapshot tests](../tests/test_engineering_snapshot.py) |
+| Engineering policy values and gate semantics | Reference | Maintainers and project users | [Engineering policies](reference/policies.md) | Template native configuration and adapter tests |
+| Verification commands, stages, evidence, and acceptance cases | Reference | Maintainers and project users | [Verification and acceptance](reference/verification.md) | [Maintainer workflow](../.github/workflows/maintainer.yml) and Python tests |
+| Python workflow skills, guardrails, and upstream provenance | Reference | Maintainers and agents | [Agent Skills](reference/skills.md) | Template skills, provenance manifest, and skill tests |
+| Pinned tool versions, licenses, probes, and limitations | Reference | Maintainers | [Toolchain evidence](reference/toolchain.md) | `pyproject.toml`, `uv.lock`, and maintainer workflow pins |
+| Documentation evidence, writing, and review rules | Reference | Contributors and reviewers | [Documentation policy reference](reference/documentation-policy.md) | [.ai-docs/policy.md](../.ai-docs/policy.md) |
+| Milestone sequence, status, and exit criteria | Governance | Maintainers | [Implementation plan](governance/implementation-plan.md) | Approved decisions and historical evidence links |
+| Historical reports, acceptance records, and research evidence | History index | Reviewers and maintainers | [History and evidence](history/README.md) | Revision-bound records listed there |
 
-Existing project documentation that is not listed above is indexed by link once its
-owner adds a row. Moving or reorganizing existing pages requires a separate, reviewed
-change; this index does not authorize it.
+## Documentation checks
 
-## Add a route
+From the repository root:
 
-Add one row per reader journey, with all five columns filled:
+```sh
+pre-commit run --config .ai-docs/pre-commit-config.yaml --all-files
+```
 
-1. **Topic**: the subject a reader searches for.
-2. **Reader need/type**: tutorial, how-to, reference, or explanation. Governance
-   records (decisions, policies, planning) keep their own type.
-3. **Audience**: who the page serves.
-4. **Path**: a relative link to the page, not to a directory listing.
-5. **Evidence entry point**: where a claim on that page can be checked, such as a
-   configuration file, test, decision record, or approved operational record.
+The standalone configuration checks project-owned Markdown: `.ai-docs/**/*.md`,
+`docs/**/*.md`, and the root files `README.md`, `AGENTS.md`, `PROJECT_INTENT.md`, and
+`THIRD_PARTY_NOTICES.md`. It does not lint `template/`, which contains renderer
+seeds, the managed Python overlay, the approved Engineering Kit snapshot, and
+vendored upstream skills. Generated caches, environments, and build artifacts are
+excluded. See [.ai-docs/project.md](../.ai-docs/project.md#local-policy-additions) for
+the scope rationale.
 
-Rules that keep this index useful:
+markdownlint-cli2 and Lychee establish Markdown syntax and local reachability only;
+they do not establish factual support, reader fit, or semantic completeness. Use the
+[documentation review workflow](../.ai-docs/skills/docs-review/SKILL.md) for that.
 
-- Route existing pages by link instead of copying their content.
-- Use inline code, for example `how-to/deploy.md`, for pages that do not exist yet.
-  Never add a link to a missing file.
-- Keep this index under 150 lines. When it grows, add a linked topic index and route to
-  it instead of dropping evidence.
-- Create a page only for a real reader need. Empty tutorial/explanation trees are not
-  required.
+## Documentation toolkit
 
-## Optional evidence from other toolkits
-
-If this repository already uses another toolkit, index its inspected entry point instead
-of assuming a layout. Examples use code spans because these paths are not installed by
-ai-docs-kit:
-
-- Requirements or specs: link the inspected requirement index, for example
-  `openspec/specs/` when that tree exists, and label resulting claims as planned until
-  implementation evidence exists.
-- Planning or task records: link the inspected index, for example `TASKS.md`, and cite
-  the specific item rather than restating it.
-- Implementation and tests: link the inspected source, configuration, or test that
-  demonstrates current behavior.
-
-Missing sibling toolkits are a normal installation. Do not create their directories or
-copy their content to fill a row.
-
-## What this index is not
-
-- It is not a search index, embedding store, or generated database.
-- It is not a second policy. Evidence rules live in `.ai-docs/policy.md`.
-- It does not promise that a listed page is accurate; each page carries its own evidence
-  and review status.
+AI Python Kit installs ai-docs-kit as a maintainer-only Copier template. Its managed
+entry point is [.ai-docs/README.md](../.ai-docs/README.md), with the skill catalog at
+[.ai-docs/skills/README.md](../.ai-docs/skills/README.md) and the Copier lineage in
+`.copier-answers.ai-docs-kit.yml`. The Docs Kit is not rendered into generated Python
+consumers; consumer files come only from `template/`.

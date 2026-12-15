@@ -55,11 +55,11 @@ Python development tools resolve through the project lock. Release instructions 
 | [Trail of Bits property-based testing and related skills](https://github.com/trailofbits/skills) | Active collection, with the property-testing guidance useful as specialist reference. Leave wider static analysis and security workflows outside the default installation. Ruff, native scanners, and review cover the specified MVP scope. |
 | [OpenAI skill-creation guidance](https://github.com/openai/skills/tree/main/skills/.system/skill-creator) | Use the concise entry, trigger-focused descriptions and progressive disclosure guidance as a reference. Preserve the open format and manual discovery, with no infrastructure dependency or copied scripts. [Current hosted guidance](https://learn.chatgpt.com/docs/build-skills) |
 
-The selected external skills, pinned revisions, license constraints, and update policy live in the [provenance specification](skills.md#proposed-upstream-provenance).
+The selected external skills, pinned revisions, license constraints, and update policy live in the [provenance specification](../../reference/skills.md#upstream-skill-provenance).
 
 ## Maintainer ecosystem
 
-The three sibling projects were inspected from accessible local files and their remote README through GitHub. Direct web requests for their repository landing pages missed cache, so they were supplemented with connector reads. Historical sources were inspected through GitHub file contents. Preserve the boundaries in [Project intent](../PROJECT_INTENT.md).
+The three sibling projects were inspected from accessible local files and their remote README through GitHub. Direct web requests for their repository landing pages missed cache, so they were supplemented with connector reads. Historical sources were inspected through GitHub file contents. Preserve the boundaries in [Project intent](../../../PROJECT_INTENT.md).
 
 | Repository and inspected artifact | Reuse opportunity |
 | --- | --- |
@@ -74,6 +74,6 @@ The reference projects inform design. This milestone copies no source or templat
 
 ## M1/M2 validation
 
-M1/M2 implemented the selected workflow and ran the documented probes: Copier seed/update/conflict behavior, uv locked offline sync and graph export, pytest plugin isolation and marker selection, Import Linter contract behavior, pydoclint styles, deptry diagnostics, Gitleaks worktree handling, coverage thresholds, and advisory report interpretation. Exact pins, commands, licenses, observed behavior, and limitations are in [toolchain evidence](toolchain.md). Vendored file hashes and notices are in `.ai-python/kit/upstream-skills.toml` and the [skills record](skills.md#upstream-skill-provenance).
+M1/M2 implemented the selected workflow and ran the documented probes: Copier seed/update/conflict behavior, uv locked offline sync and graph export, pytest plugin isolation and marker selection, Import Linter contract behavior, pydoclint styles, deptry diagnostics, Gitleaks worktree handling, coverage thresholds, and advisory report interpretation. Exact pins, commands, licenses, observed behavior, and limitations are in [toolchain evidence](../../reference/toolchain.md). Vendored file hashes and notices are in `.ai-python/kit/upstream-skills.toml` and the [skills record](../../reference/skills.md#upstream-skill-provenance).
 
 M3 still owns the full independent positive/negative acceptance pass, live provider smoke evidence, compatibility matrix confirmation, and pilot adoption. A release record must recheck the provider and platform claims; M1/M2 results are scoped to the recorded revision and local Linux/Python 3.12 environment.

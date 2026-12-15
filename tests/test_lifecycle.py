@@ -131,7 +131,7 @@ def _lifecycle(
     verification: str = "",
     before_promote: str = "",
 ) -> subprocess.CompletedProcess[str]:
-    guide = (KIT_ROOT / "docs/lifecycle.md").read_text(encoding="utf-8")
+    guide = (KIT_ROOT / "docs/how-to/lifecycle.md").read_text(encoding="utf-8")
     steps = {
         (kind, name): body
         for kind, name, body in re.findall(

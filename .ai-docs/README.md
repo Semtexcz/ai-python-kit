@@ -33,8 +33,10 @@ Prerequisites, installed by you or your CI environment: `pre-commit`, Node.js 24
 pre-commit run --config .ai-docs/pre-commit-config.yaml --all-files
 ```
 
-The command checks all Markdown under `.ai-docs/` and `docs/` on every run,
-including new files:
+The command checks all project-owned Markdown configured in
+`.ai-docs/pre-commit-config.yaml` on every run, including new files. For this
+repository that covers `.ai-docs/`, `docs/`, and the root navigation files
+`README.md`, `AGENTS.md`, `PROJECT_INTENT.md`, and `THIRD_PARTY_NOTICES.md`:
 
 - markdownlint-cli2 in check mode with `.ai-docs/markdownlint-cli2.jsonc`; native
   defaults apply except `MD013` (line length), which is disabled.
@@ -44,9 +46,9 @@ including new files:
 It does not verify factual support, Diátaxis fit, clarity, or completeness. Those
 require the review workflow in `.ai-docs/skills/docs-review/SKILL.md`.
 
-Existing root Markdown or link configuration is not modified. `--config` selects a
-base configuration; a closer consumer-native configuration can still influence files.
-See [policy.md](policy.md) and your local additions in [project.md](project.md).
+`--config` selects a base configuration; a closer consumer-native configuration can
+still influence files. See [policy.md](policy.md) and the repository-specific scope
+and exclusions in [project.md](project.md#local-policy-additions).
 
 ## Agent activation
 

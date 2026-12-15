@@ -17,6 +17,10 @@ check-all:
     uv run --locked mypy template/.ai-python/kit/adapter
     uv run --locked pytest
 
+# Documentation Markdown lint and local-link checks for project-owned files.
+docs-check:
+    pre-commit run --config .ai-docs/pre-commit-config.yaml --all-files
+
 # Warm the cache from a committed render and the dependency-selection fixture.
 provision-rendered-tests:
     #!/usr/bin/env bash

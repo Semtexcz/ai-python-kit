@@ -63,7 +63,11 @@ claims), `major` (missing prerequisites or navigation, duplication, unclear stat
 pre-commit run --config .ai-docs/pre-commit-config.yaml --all-files
 ```
 
-The command checks all Markdown under the toolkit directory and this documentation root.
+The command checks project-owned Markdown under `.ai-docs/`, `docs/`, and the root
+navigation files configured in `.ai-docs/pre-commit-config.yaml`. `template/` is
+explicitly excluded because it contains renderer seeds, the managed Python overlay, the
+approved Engineering Kit snapshot, and vendored upstream skills; see
+[.ai-docs/project.md](../../.ai-docs/project.md#local-policy-additions).
 markdownlint-cli2 runs in check mode with native defaults except disabled line length;
 Lychee checks relative files, images, and local fragments offline, so remote URLs are not
 requested and their reachability is not claimed. A green result does not establish

@@ -6,10 +6,10 @@ The kit uses the open [Agent Skills specification](https://agentskills.io/specif
 
 The canonical Python copy lives in `.ai-python/kit/skills/<name>/SKILL.md`.
 The three shared workflows are imported unchanged with the
-[Engineering Kit snapshot](../template/.ai-python/kit/engineering/README.md)
+[Engineering Kit snapshot](../../template/.ai-python/kit/engineering/README.md)
 and have their own `engineering/skills/` location inside the managed overlay. Each folder and frontmatter name match. Write a short description with triggering tasks. Keep workflow text in the entry and task-specific examples or sources in `references/`. Default to documentation-only skills. The maintainer acceptance suite validates structure with the pinned upstream `skills-ref validate` command, outside the consumer tool group. Validation covers the metadata shape. Content, licensing and trust need review. [Reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref). [Skill authoring guidance](https://learn.chatgpt.com/docs/build-skills).
 
-Generated root `AGENTS.md` identifies the authority, workflow entry point and mandatory guardrails. Adoption adds a reviewed routing block without removing existing instructions. Configure the host to search the canonical location when supported. For hosts that use a project discovery directory such as `.agents/skills`, opt in by linking individual directories where the host and platform support links. Never claim a discovered name without checking for collisions. If native discovery or links are unavailable, read the appropriate `SKILL.md` directly and follow the linked references. Use the [embedded discovery and coexistence rules](../template/.ai-python/kit/README.md#skill-discovery) for shared skills.
+Generated root `AGENTS.md` identifies the authority, workflow entry point and mandatory guardrails. Adoption adds a reviewed routing block without removing existing instructions. Configure the host to search the canonical location when supported. For hosts that use a project discovery directory such as `.agents/skills`, opt in by linking individual directories where the host and platform support links. Never claim a discovered name without checking for collisions. If native discovery or links are unavailable, read the appropriate `SKILL.md` directly and follow the linked references. Use the [embedded discovery and coexistence rules](../../template/.ai-python/kit/README.md#skill-discovery) for shared skills.
 
 Project instructions and adopted policy govern local choices. Apply the
 adopted shared requirements within their scope and the Python references for
@@ -33,7 +33,7 @@ Keep six small entries for distinct triggers. Share one review checklist for rev
 
 Implementation and verification workflows apply the shared
 [non-blocking external verification contract](https://github.com/Semtexcz/ai-software-engineering-kit/issues/5)
-through the Python [evidence reference](../template/.ai-python/kit/references/evidence.md#non-blocking-ci-handoff)
+through the Python [evidence reference](../../template/.ai-python/kit/references/evidence.md#non-blocking-ci-handoff)
 until a reviewed shared export is available. Root and adoption routing,
 `python-implement`, `python-verify`, `python-review` and `python-audit` all
 route to truthful candidate-SHA handoff records and independent exact-matrix
@@ -43,8 +43,8 @@ embedded Engineering Kit snapshot is unchanged.
 ## Mandatory guardrails
 
 The generated root and adoption snippet route to
-[ENG-GUARD-01](../template/.ai-python/kit/engineering/requirements.md#eng-guard-01)
-and the [Python guardrails](../template/.ai-python/kit/references/guardrails.md).
+[ENG-GUARD-01](../../template/.ai-python/kit/engineering/requirements.md#eng-guard-01)
+and the [Python guardrails](../../template/.ai-python/kit/references/guardrails.md).
 Both are reachable locally without skill activation. Repository controls
 enforce the existing maintainer review and exception rules below.
 

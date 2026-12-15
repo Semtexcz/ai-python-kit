@@ -9,7 +9,7 @@ ships at `template/.ai-python/kit/engineering/`. Original material is MIT.
 The export retains the [license](template/.ai-python/kit/engineering/LICENSE),
 [provenance](template/.ai-python/kit/engineering/SOURCES.md) and
 [notices and upstream terms](template/.ai-python/kit/engineering/THIRD_PARTY_NOTICES.md),
-including MIT and CC BY 3.0 material. See the [approved snapshot identity](docs/m2.5-migration-plan.md).
+including MIT and CC BY 3.0 material. See the [approved snapshot identity](docs/architecture/m2.5-migration-plan.md).
 
 ## Vendored Agent Skill
 
@@ -26,4 +26,4 @@ Nathan Gage's `python-pytest`, `python-best-practices`, and `python-async-best-p
 
 ## Tools
 
-Selected tools retain their upstream licenses and notices. Pins, sources, and license identifiers are recorded in [toolchain evidence](docs/toolchain.md). No upstream tool source is vendored in this repository.
+Selected tools retain their upstream licenses and notices. Pins, sources, and license identifiers are recorded in [toolchain evidence](docs/reference/toolchain.md). No upstream tool source is vendored in this repository.

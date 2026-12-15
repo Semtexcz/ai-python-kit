@@ -72,7 +72,7 @@ record the same workflow against the report-bearing successor.
 
 ## Composition and handoff
 
-The [C01–C07 record](m2.5c-report.md#acceptance-matrix) remains the original
+The [C01–C07 record](../m2.5/m2.5c-report.md#acceptance-matrix) remains the original
 evidence. The candidate replayed the standalone Library + CLI + Scientific
 gate (C02), the baseline init/adopt lifecycle and rollback (C03), both
 Python-first and Engineering-first staged composition updates (C04), and

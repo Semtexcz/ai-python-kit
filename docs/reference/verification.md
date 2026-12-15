@@ -1,6 +1,6 @@
 # Verification and acceptance
 
-The v0.1.0 workflow combines repeatable tool results, semantic review, and maintainer acceptance. See the [implementation plan](implementation-plan.md) for sequencing.
+The v0.1.0 workflow combines repeatable tool results, semantic review, and maintainer acceptance. See the [implementation plan](../governance/implementation-plan.md) for sequencing.
 
 ## Entry point
 
@@ -57,14 +57,16 @@ The recipe emits `PASS <stage>`, `FAIL <stage> exit=<code>`, `SKIP <subcheck> (<
 
 The online stage exports the runtime graph with selected extras and the verification graph with the reserved and selected groups, then audits both with `pip-audit --no-deps --disable-pip --strict`. An empty runtime graph is valid for a project without runtime declarations; malformed, skipped, or unavailable provider data fails the adapter check. `lint-imports --config` remains the documented command even though Import Linter 2.17 emits a deprecation warning for that flag.
 
-The [maintainer workflow](../.github/workflows/maintainer.yml) checks out the
+The [maintainer workflow](../../.github/workflows/maintainer.yml) checks out the
 exact PR head with full history. Its matrix covers stable CPython 3.11–3.15
 with the verified latest patches for each supported series. It runs
 `just check`, the deterministic E2E selection, a rendered consumer check on
 the matrix interpreter and `just validate-skills` after online cache
-provisioning. It requires both test suites to execute without skips. Hosted
-consumer CI for an adopted or pre-existing repository remains separate
-evidence.
+provisioning. It requires both test suites to execute without skips. A separate
+documentation job runs pinned pre-commit 4.7.0, Node.js 24, markdownlint-cli2
+0.24.1 and Lychee 0.24.2 over project-owned Markdown. Run the same check locally
+with `just docs-check`. Hosted consumer CI for an adopted or pre-existing
+repository remains separate evidence.
 
 The implementation uses a fixed recipe sequence and native exit codes. Stop at the first failed required stage, including tool errors or unavailable required data. Emit one status per stage and subcheck when its outcome can differ. **Passed** means the check ran successfully. **Failed** includes a violation, setup or execution error. **Skipped** is an explicit mode or applicability decision with a reason, such as live data in the default mode. **Not executed** means left pending after failure, cancellation, or loss of required evidence. Never infer a passing stage from absent output. Return zero only if every required check passed and the only skips were valid for the mode. Report the failed stage's exit code. CI cancellation or a process kill may omit the footer. Treat absent required entries as not executed.
 
@@ -89,12 +91,12 @@ exact candidate SHA, checks every required matrix job and records real outcomes.
 Pending, missing/not visible, failed or superseded CI cannot satisfy acceptance.
 The canonical local/CI gates, consumer ownership and separate release
 authorization remain unchanged. See the
-[Python evidence contract](../template/.ai-python/kit/references/evidence.md#non-blocking-ci-handoff)
-and [scenario examples](../template/.ai-python/kit/references/examples.md#non-blocking-ci-handoff-scenarios).
+[Python evidence contract](../../template/.ai-python/kit/references/evidence.md#non-blocking-ci-handoff)
+and [scenario examples](../../template/.ai-python/kit/references/examples.md#non-blocking-ci-handoff-scenarios).
 
 ## Semantic review and audit
 
-Review the actual diff against the request, policy and gate evidence. Trace important behavior through call sites, interfaces and tests. Examine maintainability, simplicity, coupling, contracts, scientific correctness where applicable, changes to tests and docs, and dependency decisions. Explicitly identify every applicable component-metric `REVIEW metrics:` trigger from the unified check and record a reasoned disposition, or state why the stage was unavailable (see the [review checklist](../template/.ai-python/kit/references/review-checklist.md)). Evaluate responsibilities, cohesion, coupling, state transitions, size trends and proportionality, not only line counts; compare simplification and alternatives for substantial growth, and reject mechanical splitting. A green deterministic gate cannot substitute for semantic review or maintainer acceptance. Identify an issue with severity, path, evidence and remedy. For an audit, establish repository scope and assess recurring risks, exceptions, missing evidence and policy suitability across the project. Keep observed violations, recommendations, accepted exceptions, and unknowns distinct. A report names the reviewer, analyzed revision, inspected files, commands actually run, findings, disposition and remaining gaps. Maintainers resolve findings, exceptions, and acceptance under [approval rules](skills.md#approvals-and-exceptions).
+Review the actual diff against the request, policy and gate evidence. Trace important behavior through call sites, interfaces and tests. Examine maintainability, simplicity, coupling, contracts, scientific correctness where applicable, changes to tests and docs, and dependency decisions. Explicitly identify every applicable component-metric `REVIEW metrics:` trigger from the unified check and record a reasoned disposition, or state why the stage was unavailable (see the [review checklist](../../template/.ai-python/kit/references/review-checklist.md)). Evaluate responsibilities, cohesion, coupling, state transitions, size trends and proportionality, not only line counts; compare simplification and alternatives for substantial growth, and reject mechanical splitting. A green deterministic gate cannot substitute for semantic review or maintainer acceptance. Identify an issue with severity, path, evidence and remedy. For an audit, establish repository scope and assess recurring risks, exceptions, missing evidence and policy suitability across the project. Keep observed violations, recommendations, accepted exceptions, and unknowns distinct. A report names the reviewer, analyzed revision, inspected files, commands actually run, findings, disposition and remaining gaps. Maintainers resolve findings, exceptions, and acceptance under [approval rules](skills.md#approvals-and-exceptions).
 
 ## Acceptance cases
 

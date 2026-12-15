@@ -1,6 +1,6 @@
 # PY-M3D/E implementation and verification
 
-**Verdict · READY FOR INDEPENDENT REVIEW**
+Verdict: **READY FOR INDEPENDENT REVIEW**
 
 Scope: issues [#5](https://github.com/Semtexcz/ai-python-kit/issues/5) and
 [#6](https://github.com/Semtexcz/ai-python-kit/issues/6) on
@@ -129,7 +129,7 @@ review queue rather than being cleared by mechanical splitting.
   rollback to an older overlay requires coordinated pin removal. Existing
   policy schema 1 files are not rewritten: old triggers keep their meaning and
   omitted hard fields use the approved compatibility behavior documented in
-  [lifecycle](lifecycle.md#migrate-component-metrics-and-the-complexipy-pin).
+  [lifecycle](../../how-to/lifecycle.md#migrate-component-metrics-and-the-complexipy-pin).
 - Complexipy counts nested functions within the enclosing cognitive score;
   line metrics count nested functions separately and in the parent span. Ruff
   `PLR1702` is a preview rule pinned at 0.17.6. Duplication reporting remains

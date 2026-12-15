@@ -1,8 +1,8 @@
 # M1/M2 implementation report
 
-**Verdict · READY FOR M3 WITH CONDITIONS**
+Verdict: **READY FOR M3 WITH CONDITIONS**
 
-**Date · 2026-11-24**
+Date: **2026-11-24**
 
 M1 and M2 are implemented and locally verified on the supported Linux/Python 3.12 reference environment. M3 independent acceptance, a real CI run, pilot adoption, and release preparation remain open. This is not a release and no release tag exists.
 
@@ -39,7 +39,7 @@ The main residual risk is breadth: the read-only adapter is 1,411 lines because 
 
 ### Pinned toolchain
 
-Python 3.12.16 reference (3.11 minimum), Copier 9.19.1, uv 0.13.9, uv_build 0.13.9, Ruff 0.17.6, mypy 2.4.1, pytest 9.2.0, coverage.py 7.17.5, pytest-socket 0.8.1, pydoclint 0.12.0, Flake8 7.5.0, Import Linter 2.17, deptry 0.25.1, packaging 26.4, pip-audit 2.10.1, Gitleaks 8.30.1, just 1.59.0, and skills-ref 0.1.0 at `agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e`. Sources, licenses, probes, and limitations are in [toolchain evidence](toolchain.md).
+Python 3.12.16 reference (3.11 minimum), Copier 9.19.1, uv 0.13.9, uv_build 0.13.9, Ruff 0.17.6, mypy 2.4.1, pytest 9.2.0, coverage.py 7.17.5, pytest-socket 0.8.1, pydoclint 0.12.0, Flake8 7.5.0, Import Linter 2.17, deptry 0.25.1, packaging 26.4, pip-audit 2.10.1, Gitleaks 8.30.1, just 1.59.0, and skills-ref 0.1.0 at `agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e`. Sources, licenses, probes, and limitations are in [toolchain evidence](../../reference/toolchain.md).
 
 ## Requirement traceability
 
@@ -100,12 +100,12 @@ No deviation requires a material architecture or requirement change. The maintai
 - Overengineering risk: the adapter is broad. Each check answers a named requirement, and no generic rule engine, plugin system, configuration merger, or task runner was introduced. M3 should review whether splitting validation from result interpretation improves maintainability without adding coordination cost.
 - Simplification opportunities: reuse the same path enumeration in more subcommands, reduce duplicate exception record scanning, and consider a small typed policy model if the adapter grows. Do not add a framework.
 
-Additional command excerpts and tool versions are recorded in [M1/M2 verification evidence](evidence/m1-m2-verification.md).
+Additional command excerpts and tool versions are recorded in [M1/M2 verification evidence](m1-m2-verification.md).
 
 ## Verification results
 
 - **Revision/worktree identity** · Worktree on `5f62c3feb16e647ca73e68d5dc387f73f6639d7b`; implementation diff fingerprint (excluding this report and its evidence page) `aa988cce70a71754ad15c72dced26da6c339220ec34e50f7b9db3092732a80a0`. Changes are uncommitted; no remote push, tag, or release was performed.
-- **Interpreter and tools** · Python 3.12.16; versions in [toolchain evidence](toolchain.md).
+- **Interpreter and tools** · Python 3.12.16; versions in [toolchain evidence](../../reference/toolchain.md).
 - **Commands executed** ·
   - `just check` in the kit repository: exit 0; 93 passed, 44 deselected.
   - `pytest -q` in the kit repository: exit 0; 137 passed in 174.09s.

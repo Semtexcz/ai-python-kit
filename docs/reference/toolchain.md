@@ -30,9 +30,25 @@ still needs the maintainer's license and notice review.
 | just | 1.59.0 | CC0-1.0 | `rust-just==1.59.0` or casey/just release binary |
 | skills-ref | 0.1.0 | Apache-2.0 | Git `agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e`, `skills-ref` subdirectory |
 | actions/checkout | v7.0.1 | GitHub terms | SHA `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| actions/setup-python | v7.1.0 | GitHub terms | SHA `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` |
+| actions/setup-node | v7.1.0 | GitHub terms | SHA `949feb2413d6458794dcd2491c4babbbce0c15c1` |
 | astral-sh/setup-uv | v10.4.0 | GitHub terms | SHA `1db35dd8eee11c5894872e0b383ae6c406cf738d` |
 
 The generated project pins the verification group exactly and lets `uv.lock` record the transitive graph. Copier, just, Gitleaks, and `skills-ref` are standalone tools, not runtime project dependencies.
+
+## Documentation maintainer tooling
+
+The maintainer-only ai-docs-kit installation at commit
+[`bb5bd5767bde0688010c6987536ab6264a0e6c46`](https://github.com/Semtexcz/ai-docs-kit/tree/bb5bd5767bde0688010c6987536ab6264a0e6c46)
+runs these additional tools in maintainer CI. Generated Python consumers do not receive
+them.
+
+| Tool | Version | Source |
+| --- | --- | --- |
+| pre-commit | 4.7.0 | PyPI, installed in the documentation job of the [maintainer workflow](../../.github/workflows/maintainer.yml) |
+| Node.js | 24 | GitHub Actions `setup-node`, pinned by commit SHA in the maintainer workflow |
+| markdownlint-cli2 | 0.24.1 | Pre-commit hook revision `v0.24.1` in [`.ai-docs/pre-commit-config.yaml`](../../.ai-docs/pre-commit-config.yaml) |
+| Lychee | 0.24.2 | GitHub release archive with pinned SHA-256 in the maintainer workflow |
 
 The Python patch list was verified against the upstream [Python downloads and
 release API](https://www.python.org/downloads/) ([Python 3.15.3 release
@@ -63,14 +79,14 @@ archive digest, and renders a consumer project on each matrix interpreter.
 
 | Probe | Result |
 | --- | --- |
-| `copier copy --defaults`, then `copier update --vcs-ref TAG --conflict rej --skip-answered` between local tags | Refreshes answers and surfaces a `.rej` on overlapping managed content. Use the [scoped staged update](lifecycle.md#update) for consumer ownership protection. No Copier tasks are needed. |
+| `copier copy --defaults`, then `copier update --vcs-ref TAG --conflict rej --skip-answered` between local tags | Refreshes answers and surfaces a `.rej` on overlapping managed content. Use the [scoped staged update](../how-to/lifecycle.md#update) for consumer ownership protection. No Copier tasks are needed. |
 | `copier copy -d creation_mode=adopt` | Renders overlay, policy, native config, bootstrap, and lineage only; root seed files including `.python-version` are excluded. |
 | `just --justfile .ai-python/kit/justfile --working-directory . validate` | Resolves the exact `.python-version` patch, rejects minor-only selectors or resolved patch drift, and validates policy alongside Ruff/mypy targets matching the `requires-python` minimum. |
 | Kit `provision` and `check` | Both use `uv lock --check` and `uv sync --locked --no-default-groups` with the same policy-generated group and extra flags. Check sync runs with `UV_OFFLINE=1`. A stale lock fails in either route. Both resolve the same exact `.python-version` interpreter as consumer CI. |
 | `uv export --locked --no-default-groups --no-dev --no-emit-project --no-hashes --format requirements-txt` | Exports runtime and verification graphs for auditing. An empty runtime graph is valid for a project without runtime declarations. |
 | `ruff format --check`, `ruff check` with explicit config | Detects formatting, lint, complexity, suppression-code, and security rules at the configured thresholds. |
 | `mypy --config-file` with standard and strict seeds | Enforces typed production definitions, check-untyped bodies, implicit optional, unused ignores, redundant casts, and explicit `Any` at strict. |
-| `flake8 --require-plugins pydoclint --config` with `style = google|numpy|sphinx` | Checks selected `DOC` diagnostics and signatures. `pep257` is reported as a policy skip for the structured check. |
+| `flake8 --require-plugins pydoclint --config` with `style = google\|numpy\|sphinx` | Checks selected `DOC` diagnostics and signatures. `pep257` is reported as a policy skip for the structured check. |
 | `lint-imports --config` with layers, forbidden, and acyclic-siblings contracts | Keeps valid directions and reports direct and transitive forbidden edges and cycles. `--config` is deprecated in 2.17 but remains the documented command. |
 | `architecture-metrics --output` adapter subcommand | Reuses Grimp 3.21 (already a transitive dependency of Import Linter 2.17, now pinned directly in the reserved verification group) to build the internal package graph and compute deterministic fan-in/out, SCCs, instability, reflexive propagation cost and condensation depth without NetworkX or a second parser. Report and baseline semantics are owned by `[architecture.metrics]`; static graph limits need semantic review. |
 | `deptry` with `[tool.deptry]` | Reports missing (`DEP001`), unused (`DEP002`), transitive (`DEP003`), and development-only (`DEP004`) imports on production paths. |
@@ -96,7 +112,7 @@ archive digest, and renders a consumer project on each matrix interpreter.
   Linux x86-64. Non-Linux platforms, other architectures, free-threaded builds,
   pre-release interpreters, and pre-existing consumer pilot coverage on every
   series remain unverified. Existing minor-only `.python-version` consumers
-  must complete the [explicit migration](lifecycle.md#migrate-existing-python-version-selectors).
+  must complete the [explicit migration](../how-to/lifecycle.md#migrate-existing-python-version-selectors).
 
 Complexipy 9.0.0 was selected for cognitive complexity after comparing a
 stdlib reimplementation and evaluating duplication reporting separately. It has

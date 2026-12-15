@@ -1,10 +1,10 @@
 # Engineering policies
 
-This reference defines the project policy values and the checks and review associated with them. Presets and file ownership are specified in the [MVP architecture](mvp.md).
+This reference defines the project policy values and the checks and review associated with them. Presets and file ownership are specified in the [MVP architecture](../architecture/mvp.md).
 
-The [shared engineering requirements](../template/.ai-python/kit/engineering/requirements.md)
+The [shared engineering requirements](../../template/.ai-python/kit/engineering/requirements.md)
 define general engineering obligations. The
-[consumer policy map](../template/.ai-python/kit/references/engineering-policy.md)
+[consumer policy map](../../template/.ai-python/kit/references/engineering-policy.md)
 connects them to Python settings.
 
 ## Policy schema
@@ -29,12 +29,12 @@ Set `[architecture].style` to `modular`, `layered`, `hexagonal`, or `custom`. De
 | Hexagonal | `adapters.sql → ports`. The composition root wires adapters into application code. | A domain function imports `adapters.sql` directly or through an internal helper. |
 | Custom | A documented forbidden contract lets `factory` construct `drivers` while keeping `models` independent of them. | `models → drivers` crosses the project's explicit boundary. |
 
-Use [ENG-ARCH-01](../template/.ai-python/kit/engineering/requirements.md#eng-arch-01)
-and [ENG-DES-01](../template/.ai-python/kit/engineering/requirements.md#eng-des-01)
+Use [ENG-ARCH-01](../../template/.ai-python/kit/engineering/requirements.md#eng-arch-01)
+and [ENG-DES-01](../../template/.ai-python/kit/engineering/requirements.md#eng-des-01)
 for architecture and design review. Inspect runtime imports, callbacks and
 configuration coupling alongside the static graph.
 
-For [ENG-CON-01](../template/.ai-python/kit/engineering/requirements.md#eng-con-01),
+For [ENG-CON-01](../../template/.ai-python/kit/engineering/requirements.md#eng-con-01),
 use Python types, explicit validation, docstrings and tests to express
 applicable preconditions, postconditions and invariants. A converter accepting
 positive finite absolute temperatures can document its unit, reject invalid
@@ -69,7 +69,7 @@ Project uv sources and overrides must preserve the reserved declarations. Projec
 
 Check declarations using the [packaging requirement parser](https://packaging.pypa.io/en/stable/requirements.html) and normalized distribution names. Check supported static metadata, all direct declarations, named group references, and the reserved group inventory. Reject dynamic dependency metadata and invalid/unresolved group includes. Evaluate runtime uses with deptry on production paths (missing, unused, transitive and dev-only diagnostics). Do not count the kit and tests as runtime usage. Set deptry package/module mappings and individual native exceptions when review identifies false positives. Extras can need explicit usage evidence under the declared verification environment. Dynamic imports, plugins, dependencies used via subprocess, and tool-only development dependencies require review. [deptry diagnostics](https://deptry.com/rules-violations/).
 
-Use [ENG-DEP-01](../template/.ai-python/kit/engineering/requirements.md#eng-dep-01)
+Use [ENG-DEP-01](../../template/.ai-python/kit/engineering/requirements.md#eng-dep-01)
 to evaluate reuse, transitive risk and maintenance tradeoffs. Check the
 Python standard library against the required capability. Document changed
 lock entries and capability conflicts, and route policy conflicts to the
@@ -92,7 +92,7 @@ structured signatures. Existing D1 suppressions such as `# noqa: D100` become
 redundant and are reported as Ruff RUF100 unused directives when RUF100 is
 enabled; migrate them by removing the redundant directive or approving a
 narrowly scoped native exception without re-enabling D1 or disabling RUF100.
-See the [Ruff D1 migration procedure](lifecycle.md#migrate-ruff-d1-suppressions).
+See the [Ruff D1 migration procedure](../how-to/lifecycle.md#migrate-ruff-d1-suppressions).
 - Run pydoclint as a required Flake8 plugin on regular Python files in the configured source roots and test roots when `tests` is selected, including in-progress source. Select only docstring diagnostics. Seed `DOC001`, `DOC002`, `DOC101`–`DOC104`, `DOC201`, `DOC202`, and `DOC402` in `.ai-python/config/flake8.ini`. Use the matching native pydoclint style
 and set Ruff's convention to `google`, `numpy`, or `pep257` for the
 corresponding format. Sphinx uses Ruff's `pep257` conventions and pydoclint's
@@ -107,7 +107,7 @@ Sources include [PEP 257](https://peps.python.org/pep-0257/), [Google style](htt
 
 The pytest config declares markers, enables strict marker checking and strict expected failure, and uses importlib import mode for new projects. The command passes test roots from `[project].tests`. Configure `[testing].categories` as a nonempty list drawn from `unit`, `integration`, `regression`, `property`, and `end_to_end`. Defaults include unit and regression. Unmarked tests count as unit. Build the native pytest `-m` expression as the union of selected category marks. When unit is selected, also include tests without any category mark. Qualify tests that depend on live infrastructure, specialized stochastic methods, or performance with the distinct `external`, `stochastic`, or `performance` marker. Subtract these three marks from the resulting selector. Document explicit commands and environment for separate runs. Verify that a default suite executes at least one test. Empty selection fails.
 
-The default command explicitly loads pytest-socket, denies Python socket creation, and enables no network allowlists. The plugin establishes test-process isolation for Python sockets. Native libraries, subprocesses, and plugin opt-outs are outside that guarantee. Review test markers, fixtures and environment for socket exceptions. Run specialized external tests with explicit authorization and separate evidence. Apply [ENG-TEST-01](../template/.ai-python/kit/engineering/requirements.md#eng-test-01)
+The default command explicitly loads pytest-socket, denies Python socket creation, and enables no network allowlists. The plugin establishes test-process isolation for Python sockets. Native libraries, subprocesses, and plugin opt-outs are outside that guarantee. Review test markers, fixtures and environment for socket exceptions. Run specialized external tests with explicit authorization and separate evidence. Apply [ENG-TEST-01](../../template/.ai-python/kit/engineering/requirements.md#eng-test-01)
 using pytest temporary directories, scoped environment patches, clock fixtures
 and disposable database resources or transactions. Never use reruns to conceal
 a flake.
@@ -135,16 +135,16 @@ Line counts are physical lines: comments, docstrings and blank lines count. A mo
 
 Thresholds are maxima: a finding appears only when the observed value exceeds the configured threshold. Trigger findings print `REVIEW metrics: ...` with file, line, symbol when applicable, observed value, configured threshold, exact target and rule, and normally exit zero. Hard-limit violations print an error and fail the `metrics` stage unless an exact exception matches `rule` and `target` and its approved `baseline` is at least the observed value; an exception-covered violation stays visible as `EXCEPTION metrics: ...`. A missing, expired, mismatched or out-of-scope exception never suppresses a finding, and worsening beyond the approved baseline fails. Hard-limit applicability follows the effective native Ruff selection, including preview and selector precedence. Metric measurement clears native per-file suppressions and inline `noqa` so applicable selected rules reach exact exception matching; the native lint invocation keeps project suppressions.
 
-Metric exception rules are `metric.function_lines` (target path:symbol), `metric.module_lines` (target path), `metric.cognitive_complexity` (target path:symbol), architecture ratchet rules `architecture.fan_in`, `architecture.fan_out`, and `architecture.dependency_depth` (target component), and native codes `ruff.C901`, `ruff.PLR0912`, `ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702` (target path:symbol). Metric exception records require the positive integer `baseline`; non-metric rules must not use it. The machine validates shape, target form, exact matching, dates and the baseline cap. Human authorization is still required in `approved_by` and `approval_ref`; an agent cannot raise thresholds, disable the stage, add a blanket exclusion or approve its own exception. Existing projects adopt the approved defaults without rewriting old policy files; a configured line trigger above the default hard value keeps its trigger and uses the trigger as the effective compatibility cap until the owner records explicit hard limits. Explicit hard limits must be at least their trigger. Review [ENG-QUAL-01](../template/.ai-python/kit/engineering/requirements.md#eng-qual-01) and the [review checklist](../template/.ai-python/kit/references/review-checklist.md); line counts and complexity are signals, not proof of cohesion or correctness. Implementation, refactoring and review workflows route bounded tasks to the policy thresholds, shared requirements and explicit `REVIEW metrics:` dispositions; see the [workflow skills](skills.md). Avoid mechanical splitting to satisfy a number. [Ruff rule index](https://docs.astral.sh/ruff/rules/).
+Metric exception rules are `metric.function_lines` (target path:symbol), `metric.module_lines` (target path), `metric.cognitive_complexity` (target path:symbol), architecture ratchet rules `architecture.fan_in`, `architecture.fan_out`, and `architecture.dependency_depth` (target component), and native codes `ruff.C901`, `ruff.PLR0912`, `ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702` (target path:symbol). Metric exception records require the positive integer `baseline`; non-metric rules must not use it. The machine validates shape, target form, exact matching, dates and the baseline cap. Human authorization is still required in `approved_by` and `approval_ref`; an agent cannot raise thresholds, disable the stage, add a blanket exclusion or approve its own exception. Existing projects adopt the approved defaults without rewriting old policy files; a configured line trigger above the default hard value keeps its trigger and uses the trigger as the effective compatibility cap until the owner records explicit hard limits. Explicit hard limits must be at least their trigger. Review [ENG-QUAL-01](../../template/.ai-python/kit/engineering/requirements.md#eng-qual-01) and the [review checklist](../../template/.ai-python/kit/references/review-checklist.md); line counts and complexity are signals, not proof of cohesion or correctness. Implementation, refactoring and review workflows route bounded tasks to the policy thresholds, shared requirements and explicit `REVIEW metrics:` dispositions; see the [workflow skills](skills.md). Avoid mechanical splitting to satisfy a number. [Ruff rule index](https://docs.astral.sh/ruff/rules/).
 
 Select Ruff security rules `S102`, `S105`–`S107`, and `S307` as initial controls for risky constructs and hardcoded credentials. Use Gitleaks and the online dependency check specified in [Verification](verification.md). Review configuration and secret boundaries, justified constants, explicit errors
 and the public interface under
-[ENG-SEC-01](../template/.ai-python/kit/engineering/requirements.md#eng-sec-01).
+[ENG-SEC-01](../../template/.ai-python/kit/engineering/requirements.md#eng-sec-01).
 Scope assurance to the actual checks, review and advisory data freshness.
 
 ## Scientific computing
 
-Keep the [scientific computing reference](../template/.ai-python/kit/references/scientific.md)
+Keep the [scientific computing reference](../../template/.ai-python/kit/references/scientific.md)
 applicable to the Scientific profile, including adoption. NumPy-style docstrings
 are the profile recommendation. The project selects the effective docstring
 format and approves numerical libraries through Python dependency policy.

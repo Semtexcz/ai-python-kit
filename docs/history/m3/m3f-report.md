@@ -1,6 +1,6 @@
 # PY-M3F final MVP implementation and verification
 
-**Verdict · READY FOR CONSOLIDATED INDEPENDENT ACCEPTANCE**
+Verdict: **READY FOR CONSOLIDATED INDEPENDENT ACCEPTANCE**
 
 Scope: issues [#7](https://github.com/Semtexcz/ai-python-kit/issues/7) and
 [#8](https://github.com/Semtexcz/ai-python-kit/issues/8) on
@@ -66,7 +66,7 @@ These commands ran on implementation candidate
 | `git diff --check 9d52977..fdba6d7` | PASS. |
 | Engineering snapshot identity | PASS. Tree `97584ea517395e5d5d3e062bd858959ca1445cbb`; `MANIFEST.sha256` SHA-256 `d33a7edc0066ad0a0fe865fbccd059fd46329ccd10e59b16c0da88252dcdba97`; snapshot/provenance tests pass. |
 
-#7 regression coverage includes exact known-value chain, diamond,
+Issue #7 regression coverage includes exact known-value chain, diamond,
 isolated/disconnected, cycle, layered and mechanically fragmented fixtures with
 repeatable ordering; versioned evidence identity/scope/limits; baseline new vs
 legacy debt, incompatible/missing baseline failure, ratchet failures and

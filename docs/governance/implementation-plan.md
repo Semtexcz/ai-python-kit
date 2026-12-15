@@ -1,19 +1,19 @@
 # Implementation plan
 
-Each milestone has an observable outcome and exit evidence. The maintainer authorizes activation and accepts the result. Work packages have dependencies and evidence without requiring an external planner. Refer to the [requirements](mvp.md#requirements) and [acceptance cases](verification.md#acceptance-cases) for exact scope.
+Each milestone has an observable outcome and exit evidence. The maintainer authorizes activation and accepts the result. Work packages have dependencies and evidence without requiring an external planner. Refer to the [requirements](../architecture/mvp.md#requirements) and [acceptance cases](../reference/verification.md#acceptance-cases) for exact scope.
 
 ## M0 — Bootstrap and specification
 
 - **Outcome** · A future implementation agent can build the MVP from explicit contracts and scoped choices.
 - **Dependencies** · Project brief, workspace inspection, and focused primary-source research.
 - **Tasks** · Establish intent and boundaries. Inspect sibling kits and reference templates. Decide tool and ownership model. Specify policy, lifecycle, skills, acceptance evidence, and M1–M3 handoff. Review the artifacts and Git diff.
-- **Deliverables** · Project intent, README, agent instructions, linked specifications, this plan, and the [M0 report](m0-report.md).
+- **Deliverables** · Project intent, README, agent instructions, linked specifications, this plan, and the [M0 report](../history/m0/m0-report.md).
 - **Exit evidence** · Requirements are traceable. Proposed sources, enforcement limits and validation work are explicit. The diff contains specification artifacts only.
 - **Non-goals** · Production code, rendered template, finished skills, gate scripts, acceptance implementation, and release.
 
 ## M1 — Core template, policy and deterministic tooling
 
-- **Progress (2026-11-24)** · Implemented in the repository: namespaced Copier overlay, profile composition, policy adapter, native configuration, unified recipe, lifecycle procedures, and deterministic tests. Local A01–A12 coverage is recorded in the [M1/M2 report](m1-m2-report.md). Independent M3 acceptance remains open; this is not a release.
+- **Progress (2026-11-24)** · Implemented in the repository: namespaced Copier overlay, profile composition, policy adapter, native configuration, unified recipe, lifecycle procedures, and deterministic tests. Local A01–A12 coverage is recorded in the [M1/M2 report](../history/m1-m2/m1-m2-report.md). Independent M3 acceptance remains open; this is not a release.
 - **Outcome** · A pinned release candidate overlay can initialize, adopt and update one supported Python project and run repeatable gates.
 - **Dependencies** · M0 contracts and maintainer authorization. Pin and demonstrate tool compatibility before relying on a gate.
 - **Tasks**
@@ -40,13 +40,13 @@ Each milestone has an observable outcome and exit evidence. The maintainer autho
 
 ## PY-M2.5B — Python Kit decomposition
 
-- **Authority** · The maintainer authorized Alternative C and the scoped Copier ownership repair on 2026-12-11. The [current migration plan](m2.5-migration-plan.md) reconciles F14 and records the approved Engineering Kit export.
+- **Authority** · The maintainer authorized Alternative C and the scoped Copier ownership repair on 2026-12-11. The [current migration plan](../architecture/m2.5-migration-plan.md) reconciles F14 and records the approved Engineering Kit export.
 - **Outcome** · The Python Kit works offline with its exact static export, preserves Python-native behavior, and updates only its managed paths from both existing lineages.
-- **Exit evidence** · Compare applicable canonical checks before and after the migration, map retained obligations, and verify export integrity, local routes, skills and staged ownership with deterministic fixtures. See the [PY-M2.5B implementation evidence](m2.5b-report.md).
+- **Exit evidence** · Compare applicable canonical checks before and after the migration, map retained obligations, and verify export integrity, local routes, skills and staged ownership with deterministic fixtures. See the [PY-M2.5B implementation evidence](../history/m2.5/m2.5b-report.md).
 
 ## PY-M2.5C — Composition verification
 
-- **Scope** · Exercise [C01–C07](m2.5-migration-plan.md#composition-acceptance-criteria) against Alternative C, including independent lineages and the legacy Dev Kit overlay negative.
+- **Scope** · Exercise [C01–C07](../architecture/m2.5-migration-plan.md#composition-acceptance-criteria) against Alternative C, including independent lineages and the legacy Dev Kit overlay negative.
 - **Entry** · Begin as a separate milestone after PY-M2.5B review and maintainer authorization.
 
 ## PY-M3A — Technical remediation and candidate preparation
@@ -55,7 +55,7 @@ The maintainer authorized focused remediation on the merged PY-M2.5C baseline.
 The change covers adoption CI, the hexagonal CLI map, policy schema, toolchain
 pins, docstring consistency, local and CI dependency provisioning, adapter
 modularity, and repository-level maintainer CI. See the [implementation
-report](m3a-report.md) for revisions, evidence and the handoff.
+report](../history/m3/m3a-report.md) for revisions, evidence and the handoff.
 
 ## PY-M3D/E — Component metrics and engineering workflow enforcement
 
@@ -63,7 +63,7 @@ Implemented the approved component-size/complexity review triggers and hard
 limits, baseline-capped metric exceptions, deterministic metrics stage,
 Complexipy verification pin, and Python workflow dispositions for modularity
 and simplicity review on `feat/py-m3a-technical-remediation`. See the
-[PY-M3D/E report](m3d-m3e-report.md) for commits, verification and remaining
+[PY-M3D/E report](../history/m3/m3d-m3e-report.md) for commits, verification and remaining
 independent review items.
 
 ## PY-M3F — Final MVP implementation
@@ -72,8 +72,19 @@ Implemented issues [#7](https://github.com/Semtexcz/ai-python-kit/issues/7)
 advisory architecture fitness metrics on the pinned Grimp graph and
 [#8](https://github.com/Semtexcz/ai-python-kit/issues/8) non-blocking CI
 handoff routing. Local verification, dogfood output and the hosted handoff are
-recorded in the [PY-M3F report](m3f-report.md). MVP scope is frozen after this
+recorded in the [PY-M3F report](../history/m3/m3f-report.md). MVP scope is frozen after this
 milestone; independent acceptance and release actions remain separate.
+
+## PY-DOC-01 — Docs Kit adoption and documentation refactoring
+
+Adopted ai-docs-kit at pinned revision `bb5bd5767bde0688010c6987536ab6264a0e6c46`
+through its native Copier workflow as a maintainer-only installation and selected
+`docs` as the canonical documentation root. The documentation architecture separates
+current user guides and references, architecture, development governance, and
+revision-bound historical evidence. Maintainer documentation checks now cover all
+project-owned Markdown and run in maintainer CI. See the
+[PY-DOC-01 report](../history/py-doc-01-report.md) for commits, commands, and
+verification evidence. Generated Python consumers do not include Docs Kit content.
 
 ## M3 — Independent acceptance and release preparation
 

@@ -64,11 +64,15 @@ duplicating it.
 
 ## Check scope and limits
 
-The standalone command checks all Markdown under `.ai-docs/` and this documentation
-root, including new files. It uses `.ai-docs/markdownlint-cli2.jsonc` in check mode
-(line length disabled) and `.ai-docs/lychee.toml` offline. Relative files, images, and
-local heading fragments are checked; remote URLs are not requested, so external
-reachability is unchecked. Syntax and reachability do not establish factual support.
+The standalone command checks project-owned Markdown under `.ai-docs/`, `docs/`, and
+the root navigation files configured in `.ai-docs/pre-commit-config.yaml`, including
+new files. It uses `.ai-docs/markdownlint-cli2.jsonc` in check mode (line length
+disabled) and `.ai-docs/lychee.toml` offline. Relative files, images, and local heading
+fragments are checked; remote URLs are not requested, so external reachability is
+unchecked. `template/` is excluded because it holds renderer seeds, the managed Python
+overlay, the approved Engineering Kit snapshot, and vendored upstream skills; see
+[.ai-docs/project.md](../../.ai-docs/project.md#local-policy-additions) for the scope
+rationale. Syntax and reachability do not establish factual support.
 
 If a closer consumer-native Markdown configuration exists, it can still influence
 selected files; the `--config` option is a base configuration, not an isolation layer.

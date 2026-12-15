@@ -75,13 +75,13 @@ def test_normal_routing_discovers_nonblocking_handoff_contract() -> None:
     assert "reject pending, missing, failed or" in checklist
     assert "superseded CI as acceptance evidence" in checklist
 
-    verification = _text("docs/verification.md")
+    verification = _text("docs/reference/verification.md")
     assert UPSTREAM in verification
     assert "Non-blocking CI handoff" in verification
     assert "Pending, missing/not visible, failed or superseded CI cannot satisfy acceptance" in (
         verification
     )
-    skills = _text("docs/skills.md")
+    skills = _text("docs/reference/skills.md")
     assert UPSTREAM in skills
     assert "Non-blocking CI handoff" in skills
 

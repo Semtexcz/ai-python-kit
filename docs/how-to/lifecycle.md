@@ -1,11 +1,11 @@
 # Project lifecycle
 
-Operational procedures for initialization, adoption, updates, and rollback. The [MVP architecture](mvp.md#lifecycle) defines the contract; this page records the commands and review points for the implemented overlay.
+Operational procedures for initialization, adoption, updates, and rollback. The [MVP architecture](../architecture/mvp.md#lifecycle) defines the contract; this page records the commands and review points for the implemented overlay.
 
 ## Prerequisites
 
 - Linux and Git. Supported stable CPython series are 3.11 through 3.15; new projects default to `.python-version` `3.15.3` with `requires-python = ">=3.11"`.
-- Copier 9.19.1, uv 0.13.15, just 1.59.0, and Gitleaks 8.30.1. See [toolchain](toolchain.md).
+- Copier 9.19.1, uv 0.13.15, just 1.59.0, and Gitleaks 8.30.1. See [toolchain](../reference/toolchain.md).
 - A clean Git checkpoint for adoption and update work.
 
 The template requires no Copier tasks, migrations, custom Jinja extensions, or trust flag.
@@ -97,7 +97,7 @@ Record a narrow baseline instead of weakening the whole gate:
 - If a gate has no stable baseline, leave its full enforcement pending and mark the affected acceptance criteria unsatisfied. Do not report adoption complete.
 
 Review the lock, provision the selected groups and extras, and run the
-[canonical check](verification.md#entry-point) locally and on a pilot CI
+[canonical check](../reference/verification.md#entry-point) locally and on a pilot CI
 branch before marking adoption complete.
 
 ## Update
@@ -403,8 +403,8 @@ applicable task with zero skills activated. Treat the managed update as
 installed and the routing migration as pending until the owner reviews it.
 
 1. Compare the project root and any linked project-owned policy with the
-   [current initialization route](../template/AGENTS.md.jinja) or the
-   [adoption block](../template/.ai-python/kit/bootstrap/adopt/AGENTS-snippet.md)
+   [current initialization route](../../template/AGENTS.md.jinja) or the
+   [adoption block](../../template/.ai-python/kit/bootstrap/adopt/AGENTS-snippet.md)
    installed under `.ai-python/kit/bootstrap/adopt/` in adopted projects.
    In the existing routing section, require `.ai-python/kit/engineering/requirements.md`,
    `.ai-python/kit/references/engineering-policy.md` and
@@ -417,7 +417,7 @@ installed and the routing migration as pending until the owner reviews it.
    approved local engineering requirements and applicable Python guidance must
    be reachable. For a combined installation, select one shared requirements
    route and one discovery location per skill name using the
-   [composition rules](m2.5-migration-plan.md#composition-preflight). Keep the canonical Python gate and
+   [composition rules](../architecture/m2.5-migration-plan.md#composition-preflight). Keep the canonical Python gate and
    its existing native settings.
 3. Review and commit the project-owned diff separately from the managed
    update. Record the owner's decision and both commit IDs. Report a fully
@@ -448,7 +448,7 @@ verification tool so the adapter imports an explicit dependency.
    stays advisory. Add the optional table to choose `package` granularity,
    configure a project-owned `baseline` JSON path, or enable `ratchet = true`
    with that baseline. Review the graph scope and limitations in the
-   [policy reference](policies.md#architecture-fitness-metrics).
+   [policy reference](../reference/policies.md#architecture-fitness-metrics).
 3. Optionally generate a baseline from reviewed `.ai-python/evidence/architecture.json`,
    store it at the project-owned path, and review its scope, tool identity and
    metrics. A baseline is comparison evidence, not approval; ratchet exceptions
@@ -472,7 +472,7 @@ reserved `ai-python-kit` verification group; the Grimp pin for
 2. Keep existing `function_lines` and `module_lines` values: they remain review
    triggers. Omitted new keys use the approved defaults (`function_hard_lines = 100`,
    `module_hard_lines = 600`, and the complexity/nesting triggers documented in
-   [policies](policies.md#component-metrics-and-maintainability)). If an old
+   [policies](../reference/policies.md#component-metrics-and-maintainability)). If an old
    line trigger is higher than its default hard value, the trigger remains the
    effective compatibility cap until the owner records explicit hard limits.
 3. Run the canonical check and disposition every `REVIEW metrics:` finding in
