@@ -5,10 +5,11 @@ from __future__ import annotations
 import glob
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
-from tests.support import copier_copy, run, tool_env
+from tests.support import KIT_ROOT, copier_copy, run, tool_env
 
 pytestmark = pytest.mark.e2e
 
@@ -21,6 +22,13 @@ def _build_and_install(project: Path, venv: Path) -> None:
     assert created.returncode == 0, created.stdout + created.stderr
     wheels = glob.glob(str(project / "dist" / "*.whl"))
     assert len(wheels) == 1
+    with ZipFile(wheels[0]) as wheel:
+        license_file = next(
+            name
+            for name in wheel.namelist()
+            if name.endswith(".dist-info/licenses/.ai-python/kit/LICENSE")
+        )
+        assert wheel.read(license_file) == (KIT_ROOT / "LICENSE").read_bytes()
     install = run(
         ["uv", "pip", "install", "--python", str(venv / "bin/python"), "--no-deps", wheels[0]],
         cwd=project,

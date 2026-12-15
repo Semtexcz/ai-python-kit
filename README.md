@@ -7,11 +7,10 @@ review based on evidence.
 
 ## Status
 
-v0.1.0 candidate on `feat/py-m3a-technical-remediation` for PR #3. PY-M4R
-remediation and PY-DOC-01 documentation adoption/refactoring are complete locally;
-independent final review, merge, and release remain separate decisions. Revision-bound
-reports and acceptance evidence are listed in the
-[history index](docs/history/README.md).
+The v0.1.0 candidate is in [PR #3](https://github.com/Semtexcz/ai-python-kit/pull/3).
+The independent re-review closed the technical findings at the reviewed revision.
+The [PY-M5 release record](docs/history/m5-release-record.md) tracks remaining
+acceptance evidence, licensing and maintainer decisions.
 
 ## Start here
 
@@ -39,6 +38,13 @@ reference pages, and historical evidence. Common starting points:
   real-tool gates.
 - The kit itself uses `pyproject.toml`, `uv.lock`, `justfile`, and
   `.github/workflows/maintainer.yml` for maintainer checks.
+
+## Licensing
+
+The [MIT license](LICENSE) covers original AI Python Kit materials. Generated
+projects receive the kit's copyright and permission notice in
+`.ai-python/kit/LICENSE`. The [third-party notices](THIRD_PARTY_NOTICES.md)
+identify bundled works and their terms.
 
 Related work includes [ai-devkit](https://github.com/Semtexcz/ai-devkit),
 [ai-project-planner](https://github.com/Semtexcz/ai-project-planner), and

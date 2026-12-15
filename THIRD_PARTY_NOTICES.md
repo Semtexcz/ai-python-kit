@@ -1,6 +1,9 @@
 # Third-party notices
 
-The kit's own release license is a maintainer decision and is not set by M1/M2.
+The [MIT license](LICENSE) applies to original AI Python Kit materials. The
+materials listed here retain their upstream terms. The
+[consumer notices](template/.ai-python/kit/THIRD_PARTY_NOTICES.md) accompany
+the Python overlay when rendered.
 
 ## AI Software Engineering Kit
 
@@ -20,9 +23,19 @@ including MIT and CC BY 3.0 material. See the [approved snapshot identity](docs/
 - Attribution and upstream URL: `template/.ai-python/kit/skills/modern-python/NOTICE.md`
 - File hashes: `template/.ai-python/kit/upstream-skills.toml`
 
+## AI Docs Kit
+
+The maintainer-only `.ai-docs/` installation was rendered from
+[AI Docs Kit at `bb5bd5767bde0688010c6987536ab6264a0e6c46`](https://github.com/Semtexcz/ai-docs-kit/tree/bb5bd5767bde0688010c6987536ab6264a0e6c46).
+The [upstream MIT license and copyright notice](LICENSES/ai-docs-kit.txt)
+accompany the installation.
+
 ## Referenced Agent Skills
 
-Nathan Gage's `python-pytest`, `python-best-practices`, and `python-async-best-practices` skills are referenced by pinned URL and commit. They are not redistributed because the repository states MIT without a copyright and permission notice suitable for redistribution. See `template/.ai-python/kit/upstream-skills.toml` and `docs/skills.md`.
+Nathan Gage's `python-pytest`, `python-best-practices`, and `python-async-best-practices`
+skills are referenced by pinned URL and commit. They are not redistributed because
+the repository states MIT without a copyright and permission notice suitable for
+redistribution. See the [skill provenance reference](docs/reference/skills.md#upstream-skill-provenance).
 
 ## Tools
 

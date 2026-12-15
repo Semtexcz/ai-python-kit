@@ -29,6 +29,7 @@ compatibility for references to the former flat layout.
 | M4 | [PY-M4 acceptance](m4/m4-acceptance.md) | Consolidated independent acceptance findings |
 | M4 | [PY-M4R report](m4/m4r-report.md) | Targeted remediation evidence |
 | M4 | [PY-M4R2 report](m4/m4r2-report.md) | Final targeted remediation and focused re-review evidence |
+| M5 | [PY-M5 MVP release record](m5-release-record.md) | Consolidated A01–A18 and C01–C07 results and release gates |
 | M0 research | [Upstream research and decisions](research/upstream.md) | Selection evidence and ecosystem review |
 | PY-DOC-01 | [PY-DOC-01 report](py-doc-01-report.md) | Docs Kit adoption and documentation refactoring evidence |
 

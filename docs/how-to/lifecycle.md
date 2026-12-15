@@ -47,28 +47,36 @@ Review `.ai-python/kit/bootstrap/README.md`, `.copier-answers.ai-python-kit.yml`
 
 Start from a clean Git checkpoint on an adoption branch. Set `KIT_SOURCE` to an
 absolute path to the Python Kit source checkout and `REVIEWED_SHA` to the full
-reviewed commit. Render an adoption proposal to a new scratch path:
+reviewed commit. Run the following blocks in the same shell from the consumer
+root. Use `/tmp` or set `ADOPTION_PARENT` to an existing absolute directory
+outside the consumer worktree so the proposal does not dirty the checkpoint:
 
 ```sh
+ADOPTION_SCRATCH="$(mktemp -d "${ADOPTION_PARENT:-/tmp}/ai-python-adopt.XXXXXXXX")"
 copier copy --defaults -d creation_mode=adopt \
   -d display_name="Existing Project" -d distribution_name="existing-project" \
   -d package=existing_project --vcs-ref "${REVIEWED_SHA:?Set the reviewed commit SHA}" \
-  "${KIT_SOURCE:?Set the kit checkout path}" ADOPTION-SCRATCH
+  "${KIT_SOURCE:?Set the kit checkout path}" "$ADOPTION_SCRATCH"
 ```
 
 Run the read-only preflight from the project root, using the adapter from the scratch proposal:
 
 ```sh
-python ADOPTION-SCRATCH/.ai-python/kit/adapter/ai_python_policy.py adoption-preflight .
+python "$ADOPTION_SCRATCH/.ai-python/kit/adapter/ai_python_policy.py" adoption-preflight .
 ```
 
 The preflight refuses a dirty worktree, an existing `.ai-python` namespace or answers file, symlink collisions, and duplicate root native configuration files or `pyproject.toml` tool sections using the same read-only conflict inventory as validation. It does not copy files. It does not inventory tool flags, ordinary CI settings, or project-specific overrides; review those project-owned files in the separate pre-integration review below.
 
-Compare the proposal and resolve conflicts before integration:
+After preflight succeeds, review the new overlay against an empty directory and
+compare the routing snippet with any existing instructions. `diff` exits with
+status 1 when it finds differences:
 
 ```sh
-diff -ru .ai-python ADOPTION-SCRATCH/.ai-python
-diff -u AGENTS.md ADOPTION-SCRATCH/.ai-python/kit/bootstrap/adopt/AGENTS-snippet.md
+mkdir "$ADOPTION_SCRATCH/empty"
+diff -ruN "$ADOPTION_SCRATCH/empty" "$ADOPTION_SCRATCH/.ai-python" || test "$?" -eq 1
+if [ -f AGENTS.md ]; then
+  diff -u AGENTS.md "$ADOPTION_SCRATCH/.ai-python/kit/bootstrap/adopt/AGENTS-snippet.md" || test "$?" -eq 1
+fi
 ```
 
 Integrate only the reserved overlay:
