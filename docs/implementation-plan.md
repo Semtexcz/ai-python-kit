@@ -57,6 +57,15 @@ pins, docstring consistency, local and CI dependency provisioning, adapter
 modularity, and repository-level maintainer CI. See the [implementation
 report](m3a-report.md) for revisions, evidence and the handoff.
 
+## PY-M3D/E — Component metrics and engineering workflow enforcement
+
+Implemented the approved component-size/complexity review triggers and hard
+limits, baseline-capped metric exceptions, deterministic metrics stage,
+Complexipy verification pin, and Python workflow dispositions for modularity
+and simplicity review on `feat/py-m3a-technical-remediation`. See the
+[PY-M3D/E report](m3d-m3e-report.md) for commits, verification and remaining
+independent review items.
+
 ## M3 — Independent acceptance and release preparation
 
 - **Status** · PY-M3B independent acceptance awaits separate maintainer authorization.

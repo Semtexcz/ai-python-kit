@@ -2,10 +2,11 @@
 
 AI Python Kit is a toolkit for maintainers and coding agents who want consistent engineering quality in new and existing Python projects. It combines project-owned policy, a Copier overlay, existing verification tools, portable Agent Skills, and review based on evidence.
 
-**Status** · PY-M3C final acceptance remediation candidate. The [M3C report](docs/m3c-report.md)
-records the B01–B03 corrections, verification and hosted matrix evidence. The
-[PY-M3B acceptance](docs/m3b-acceptance.md) records the prior findings and
-release hold; independent re-review and release decisions remain separate.
+**Status** · PY-M3D/E component-metrics and review-workflow candidate. The
+[M3D/E report](docs/m3d-m3e-report.md) records the #5/#6 implementation,
+design decisions, local and hosted matrix evidence, migration impact and
+remaining findings. The [M3C report](docs/m3c-report.md) records the prior
+B01–B03 corrections. Independent review and release decisions remain separate.
 
 The kit supports project initialization, adoption, and tagged updates with Copier. Composable profiles guide engineering choices. The local and CI workflow runs the same checks, and maintainers retain authority over policy exceptions and acceptance.
 
@@ -28,6 +29,7 @@ The kit supports project initialization, adoption, and tagged updates with Copie
 | [M3A report](docs/m3a-report.md) | Technical remediation and independent acceptance handoff |
 | [M3B acceptance](docs/m3b-acceptance.md) | Independent MVP acceptance findings |
 | [M3C report](docs/m3c-report.md) | Final acceptance remediation, verification, and hosted matrix evidence |
+| [M3D/E report](docs/m3d-m3e-report.md) | Component metrics, modularity review workflow, and verification evidence |
 
 ## Repository layout
 
