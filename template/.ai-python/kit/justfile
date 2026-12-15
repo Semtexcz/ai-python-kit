@@ -111,7 +111,7 @@ check mode="offline":
         fi
     }
 
-    STAGES=(config format lint types docs architecture dependencies secrets tests)
+    STAGES=(config format lint metrics types docs architecture dependencies secrets tests)
     if [[ "${MODE}" == "online" ]]; then
         STAGES+=(online)
     fi
@@ -162,6 +162,48 @@ check mode="offline":
         --extend-per-file-ignores '*.pyi:D1' --extend-per-file-ignores '*.pyi:D417' \
         "${SOURCE_ARGS[@]}" "${TEST_ARGS[@]}"
     echo "PASS lint"
+
+    begin metrics
+    METRIC_TEXT="$(adapter paths metrics)"
+    load_array METRIC_FILES "${METRIC_TEXT}"
+    if [[ ${#METRIC_FILES[@]} -eq 0 ]]; then
+        echo "SKIP metrics (no production Python files)"
+    else
+        RUFF_METRIC_TEXT="$(adapter metric-args)"
+        load_array RUFF_METRIC_ARGS "${RUFF_METRIC_TEXT}"
+        RUFF_METRIC_STATUS=0
+        uv run --no-sync ruff check \
+            --config .ai-python/config/ruff.toml \
+            --ignore-noqa \
+            --output-format json \
+            --output-file .ai-python/evidence/metrics-ruff.json \
+            "${RUFF_METRIC_ARGS[@]}" \
+            "${METRIC_FILES[@]}" || RUFF_METRIC_STATUS=$?
+        if [[ ${RUFF_METRIC_STATUS} -gt 1 ]]; then
+            echo "error: Ruff metric measurement failed with exit ${RUFF_METRIC_STATUS}" >&2
+            false
+        fi
+        uv run --no-sync complexipy \
+            --isolated \
+            --no-ignore \
+            --max-complexity-allowed 999999 \
+            --output-format json \
+            --output .ai-python/evidence/metrics-complexipy.json \
+            --cache-dir .ai-python/cache/complexipy \
+            --color no \
+            --quiet \
+            "${METRIC_FILES[@]}" >/dev/null
+        METRIC_STATUS=0
+        "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py metrics \
+            .ai-python/evidence/metrics-ruff.json \
+            .ai-python/evidence/metrics-complexipy.json \
+            > .ai-python/evidence/metrics.txt || METRIC_STATUS=$?
+        cat .ai-python/evidence/metrics.txt
+        if [[ ${METRIC_STATUS} -ne 0 ]]; then
+            false
+        fi
+    fi
+    echo "PASS metrics"
 
     begin types
     PACKAGE_TEXT="$(adapter paths package)"

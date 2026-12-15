@@ -17,12 +17,13 @@ expires_on = "2027-03-31"
 approval_ref = "https://example.invalid/decisions/1234"
 ```
 
-Every record needs a stable unique `id`, exact `rule`, narrow `target`, `reason`, accountable `owner`, human `approved_by`, ISO `approved_on` and `expires_on` dates, and `approval_ref` identifying the decided scope. Dates are UTC and effective through `expires_on`.
+Every record needs a stable unique `id`, exact `rule`, narrow `target`, `reason`, accountable `owner`, human `approved_by`, ISO `approved_on` and `expires_on` dates, and `approval_ref` identifying the decided scope. Dates are UTC and effective through `expires_on`. Metric-rule exceptions additionally require a positive integer `baseline` equal to the approved maximum observed value; exceeding it fails as worsened debt. Non-metric rules must not include `baseline`.
 
 ## Rules
 
 - `dependency.runtime` and `dependency.development` use exact normalized package names for `stdlib-only` mode.
 - Native exceptions use the exact tool rule code and a specific path, object, or import edge.
+- Component-metric exceptions use `metric.function_lines` or `metric.module_lines` with the exact path target, `metric.cognitive_complexity` with `path:symbol`, or native `ruff.C901`, `ruff.PLR0912`, `ruff.PLR0913`, `ruff.PLR0915`, `ruff.PLR1702` with `path:symbol`. They require `baseline` and prevent new symbols/files and worsening above the recorded value.
 - An expired record fails the applicable gate. It never permits a violation after expiry.
 - An unapproved proposal remains in discussion and grants nothing.
 - Review dependency additions and lock diffs even when no exception is needed.
@@ -31,7 +32,7 @@ Every record needs a stable unique `id`, exact `rule`, narrow `target`, `reason`
 
 ## Scope
 
-Prefer a path, object, or import pair over a package-wide exclusion. A baseline exception for adopted technical debt records the original finding, owner, tracking reference, current threshold or scope, and expiry. Keep active gates for unaffected code.
+Prefer a path, object, or import pair over a package-wide exclusion. A baseline exception for adopted technical debt records the original finding, owner, tracking reference, current threshold or scope, expiry, and the metric `baseline` where applicable. It never authorizes a blanket directory or whole-gate exclusion; new or worsening findings in unaffected code still fail. Keep active gates for unaffected code.
 
 ## Limits
 

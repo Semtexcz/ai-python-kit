@@ -90,7 +90,8 @@ Adoption never rewrites existing source or tests. Configuration conflicts are ex
 Record a narrow baseline instead of weakening the whole gate:
 
 - Add `[[exceptions]]` records with the original finding, owner, tracking reference, current threshold or scope, expiry, and human approval. See [exceptions](#exceptions).
-- Put native suppressions in the native config or the exact source line and point the record at them.
+- Component-metric exceptions must name an exact metric rule and `path` or `path:symbol` target and include a positive integer `baseline` equal to the approved observed maximum. New files or symbols have no matching exception; growing beyond the baseline fails even while the exception is valid. The adapter validates shape, matching, dates and the cap; human approval remains a separate authenticity check.
+- Put native suppressions in the native config or the exact source line and point the record at them. Never add a blanket directory exclusion or disable the metrics stage.
 - Keep active gates for unaffected code.
 - If a gate has no stable baseline, leave its full enforcement pending and mark the affected acceptance criteria unsatisfied. Do not report adoption complete.
 
@@ -429,6 +430,34 @@ before making it active. In particular, restore the former route if the
 target predates the shared snapshot or policy map. The staged managed
 rollback only restores the update's overlay and answers. It leaves the
 project-owned migration to the consumer owner.
+
+## Migrate component metrics and the Complexipy pin
+
+Existing consumers keep their project-owned `.ai-python/policy.toml`, native
+Ruff configuration and `pyproject.toml` during a managed kit update. The
+updated overlay adds the `metrics` stage and requires Complexipy 9.0.0 in the
+reserved `ai-python-kit` verification group.
+
+1. In a separately reviewed project-owned change, add `complexipy==9.0.0` to
+   the reserved group, refresh `uv.lock`, and review the resulting diff. A
+   staging check refuses configuration until this pin exists.
+2. Keep existing `function_lines` and `module_lines` values: they remain review
+   triggers. Omitted new keys use the approved defaults (`function_hard_lines = 100`,
+   `module_hard_lines = 600`, and the complexity/nesting triggers documented in
+   [policies](policies.md#component-metrics-and-maintainability)). If an old
+   line trigger is higher than its default hard value, the trigger remains the
+   effective compatibility cap until the owner records explicit hard limits.
+3. Run the canonical check and disposition every `REVIEW metrics:` finding in
+   review evidence. For legacy hard-limit debt, prefer a cohesive refactor.
+   When a temporary baseline is justified, have the maintainer approve an
+   exact `[[exceptions]]` record with `baseline` and expiry; do not raise
+   thresholds, add a package-wide exclusion, or self-approve the record.
+4. For a rolled-back kit overlay on a project that already added the pin,
+   remove `complexipy==9.0.0` and refresh the lock in a coordinated
+   owner-reviewed commit; older overlays reject the unexpected tool pin.
+5. Re-run the canonical check in staging and review the exact approved tree
+   before promotion. Generated projects receive the complete seeded `[review]`
+   block automatically.
 
 ## Migrate existing Python version selectors
 

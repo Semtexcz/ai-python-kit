@@ -285,7 +285,8 @@ def _check_module(
         _check_module_statement(context, statement, public_module=public_module, exports=exports)
 
 
-def _python_files(root: Path, paths: Sequence[str]) -> list[Path]:
+def python_files(root: Path, paths: Sequence[str]) -> list[Path]:
+    """Return sorted Python files under configured source roots."""
     files: set[Path] = set()
     skip = {"__pycache__", "build", "dist", ".venv", ".git"}
     for value in paths:
@@ -326,7 +327,7 @@ def missing_docstrings(policy: Policy) -> tuple[list[str], list[str]]:
         test_paths = []
     missing: list[_DocTarget] = []
     warnings: list[str] = []
-    for path in _python_files(policy.root, source_paths):
+    for path in python_files(policy.root, source_paths):
         _check_module(
             path,
             str(path.relative_to(policy.root.resolve())),
@@ -337,7 +338,7 @@ def missing_docstrings(policy: Policy) -> tuple[list[str], list[str]]:
         )
     if scope == "custom" and "tests" in categories:
         test_categories = {"modules", "classes", "functions", "methods"}
-        for path in _python_files(policy.root, test_paths):
+        for path in python_files(policy.root, test_paths):
             _check_module(
                 path,
                 str(path.relative_to(policy.root.resolve())),

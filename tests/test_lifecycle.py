@@ -508,13 +508,34 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     assert "engineering/requirements.md" not in old_root
     old_entries = {p.relative_to(project) for p in (project / KIT / "references").glob("*.md")}
     old_entries.update(p.relative_to(project) for p in (project / KIT / "skills").rglob("SKILL.md"))
-    # Owner-reviewed migration from the baseline minor-only selector to an exact patch.
+    # Owner-reviewed migration from the baseline minor-only selector to an exact patch
+    # and the new verified cognitive-complexity tool pin.
+    old_pyproject = (project / "pyproject.toml").read_bytes()
     (project / ".python-version").write_text("3.15.3\n", encoding="utf-8")
+    baseline_lock = run(["uv", "lock", "--offline"], cwd=project)
+    assert baseline_lock.returncode == 0, baseline_lock.stdout + baseline_lock.stderr
+    old_lock = (project / "uv.lock").read_bytes()
+    manifest = project / "pyproject.toml"
+    manifest_text = manifest.read_text(encoding="utf-8")
+    assert '    "coverage==7.17.5",\n' in manifest_text
+    manifest.write_text(
+        manifest_text.replace(
+            '    "coverage==7.17.5",\n',
+            '    "complexipy==9.0.0",\n    "coverage==7.17.5",\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
     lock = run(["uv", "lock", "--offline"], cwd=project)
     assert lock.returncode == 0, lock.stdout + lock.stderr
-    _commit(project, "record project-owned calibration rules and lock")
+    _commit(project, "record project-owned calibration rules, metric pin and lock")
     (project / "untracked measurements").write_text("Measurements.\n", encoding="utf-8")
     baseline_inventory = _inventory(project, managed=True)
+    baseline_managed = {
+        relative: entry
+        for relative, entry in baseline_inventory.items()
+        if relative == ANSWERS or relative.startswith(f"{KIT}/")
+    }
     owned_paths = _inventory(project, managed=False)
 
     env = {
@@ -569,8 +590,15 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     # Represent a separately reviewed project-owned rollback on a maintenance branch.
     _git(project, "switch", "-qc", "rollback-review")
     root.write_text(old_root, encoding="utf-8")
-    _git(project, "add", "--", "AGENTS.md")
-    _git(project, "commit", "-qm", "owner-reviewed restoration of baseline routing")
+    manifest.write_bytes(old_pyproject)
+    (project / "uv.lock").write_bytes(old_lock)
+    _git(project, "add", "--", "AGENTS.md", "pyproject.toml", "uv.lock")
+    _git(
+        project,
+        "commit",
+        "-qm",
+        "owner-reviewed restoration of baseline routing and metric pin",
+    )
     result = _lifecycle(
         project,
         env
@@ -586,4 +614,11 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     assert_stage(result, "tests", "PASS")
     assert not (project / KIT / "engineering").exists()
     assert root.read_text(encoding="utf-8") == old_root
-    assert _inventory(project, managed=True) == baseline_inventory
+    assert manifest.read_bytes() == old_pyproject
+    assert (project / "uv.lock").read_bytes() == old_lock
+    restored = {
+        relative: entry
+        for relative, entry in _inventory(project, managed=True).items()
+        if relative == ANSWERS or relative.startswith(f"{KIT}/")
+    }
+    assert restored == baseline_managed

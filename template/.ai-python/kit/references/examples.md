@@ -16,7 +16,7 @@ Implementation:
 - Updated the public docstring; no new dependency.
 
 Verification:
-PASS config / format / lint / types / docs / architecture / dependencies / secrets / tests
+PASS config / format / lint / metrics / types / docs / architecture / dependencies / secrets / tests
 SKIP online.vulnerabilities (offline mode)
 Coverage: line 100.00%, branch 100.00%
 Exit: 0
@@ -69,6 +69,7 @@ Revision: 9a1c2d4 (clean)
 PASS config
 PASS format
 PASS lint
+PASS metrics
 PASS types
 PASS docs
 PASS architecture

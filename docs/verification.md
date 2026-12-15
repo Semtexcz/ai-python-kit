@@ -41,6 +41,7 @@ The configuration stage retains offline dependency sync in both modes. The defau
 | --- | --- |
 | Configuration and repository | Validate policy and native file/contract references. Use `uv lock --check` and locked offline sync. Reject invalid configuration, missing prerequisites, or stale lock. Verify the supported repository shape, selected package, source and test paths, and root integration references. |
 | Format and lint | Use Ruff `format --check` and `check` with the explicit native config on configured source/test paths. Check maintainability, docstring formatting, risky constructs and suppression codes here. |
+| Component metrics | Measure production Python files with pinned Ruff and Complexipy plus the adapter line/AST checks. Emit location-aware `REVIEW metrics:` trigger findings without failing, keep exception-covered hard findings visible as `EXCEPTION metrics:`, and fail hard-limit violations without an exact approved baseline exception. |
 | Types | Run mypy with `--config-file` and the native scope. |
 | Docstring presence and signatures | Run the policy presence check. Run Flake8 with `--require-plugins pydoclint`, explicit config, and the selected style on matching files, or report its PEP 257 inapplicability. |
 | Architecture | Run `lint-imports --config` on the installed package when contracts apply. Emit the reason for any flat-package skip. |
@@ -51,7 +52,7 @@ The configuration stage retains offline dependency sync in both modes. The defau
 
 ### Implemented stage details
 
-The recipe emits `PASS <stage>`, `FAIL <stage> exit=<code>`, `SKIP <subcheck> (<reason>)`, and `NOT EXECUTED <stage>` lines. It uses `uv run --no-sync` after the locked offline sync, clears inherited pytest options, loads only `pytest_socket` plus approved project plugins, and passes `--disable-socket`. Evidence is written under ignored `.ai-python/evidence/`; environments and caches stay under ignored `.ai-python/`. The tests stage fails on a nonzero pytest result, a zero/all-skipped JUnit report, or a coverage threshold failure.
+The recipe emits `PASS <stage>`, `FAIL <stage> exit=<code>`, `SKIP <subcheck> (<reason>)`, and `NOT EXECUTED <stage>` lines. The metrics stage also emits `REVIEW metrics:` and `EXCEPTION metrics:` lines with location, symbol, observed value, threshold, target, rule and exception ID; review findings require disposition in review evidence. It uses `uv run --no-sync` after the locked offline sync, clears inherited pytest options, loads only `pytest_socket` plus approved project plugins, and passes `--disable-socket`. Evidence is written under ignored `.ai-python/evidence/`; environments and caches stay under ignored `.ai-python/`. The tests stage fails on a nonzero pytest result, a zero/all-skipped JUnit report, or a coverage threshold failure.
 
 The online stage exports the runtime graph with selected extras and the verification graph with the reserved and selected groups, then audits both with `pip-audit --no-deps --disable-pip --strict`. An empty runtime graph is valid for a project without runtime declarations; malformed, skipped, or unavailable provider data fails the adapter check. `lint-imports --config` remains the documented command even though Import Linter 2.17 emits a deprecation warning for that flag.
 
@@ -92,6 +93,7 @@ Implement with pytest in temporary Git repositories, tagged local Copier sources
 | A12 | Run the documented command locally and from the CI workflow with matching pins, inputs and gate outcomes. Assert nonzero, failed stage, later not-executed stage and valid skips for a known failure. Missing executable or configuration fails. Verify read-only token, no model calls, and protected review documented. | MVP-09, 10, 11 |
 | A13 | Validate every shipped skill with the pinned standard validator. Invalid YAML, missing description and name/directory mismatch fail. Verify manifest commit/path references, expected files, notices and static content hashes offline. Review instructions and license separately. | MVP-08 |
 | A14 | Refuse missing required metadata, invalid scope or dates, duplicate exceptions, expired entries and malformed approval references. Human review verifies approval authenticity and rejects a self-approved or stale content identity even if the record is valid. | MVP-08 |
+| A15 | Clean generated consumer passes. Boundary fixtures just below, at and above each metric threshold produce documented review or failure outcomes; malformed policy, hard-below-trigger, missing/malformed/expired/out-of-scope metric exceptions and baseline worsening fail. A synthetic ~1,687-line module fails the 600-line hard limit. Exceptions stay visible and exact. Local and CI use the same recipe stage. | MVP-07, 09 |
 
 ## Enforcement map
 

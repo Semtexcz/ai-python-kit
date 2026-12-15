@@ -8,7 +8,8 @@ from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 
-from .configuration import adoption_preflight, validate_policy
+from .adoption import adoption_preflight
+from .configuration import validate_policy
 from .dependency_rules import (
     check_dependencies,
     export_runtime_args,
@@ -16,6 +17,8 @@ from .dependency_rules import (
     verification_version_problems,
 )
 from .docstrings import missing_docstrings
+from .metric_policy import metric_args
+from .metrics import metric_report, production_python_files
 from .policy import AdapterError, Policy, load_policy, table
 from .reports import audit_failures, junit_failures
 
@@ -90,6 +93,11 @@ def _paths(policy: Policy, kind: str) -> list[str]:
         if include_tests:
             values += [item for item in tests if isinstance(item, str)]
         return values
+    if kind == "metrics":
+        return [
+            path.relative_to(policy.root.resolve()).as_posix()
+            for path in production_python_files(policy)
+        ]
     raise AdapterError(f"unknown path kind: {kind}")
 
 
@@ -132,11 +140,17 @@ def _build_parser() -> argparse.ArgumentParser:
     subcommands.add_parser("docstring-format", help="Print the selected docstring format.")
     subcommands.add_parser("plugins", help="Print approved pytest plugin import names.")
     subcommands.add_parser("sync-args", help="Print uv sync group and extra arguments.")
+    subcommands.add_parser("metric-args", help="Print Ruff flags for component metrics.")
     subcommands.add_parser(
         "export-runtime-args", help="Print uv export extra arguments for runtime audit."
     )
     paths = subcommands.add_parser("paths", help="Print configured paths.")
-    paths.add_argument("kind", choices=["source", "tests", "docs", "package"])
+    paths.add_argument("kind", choices=["source", "tests", "docs", "package", "metrics"])
+    metrics = subcommands.add_parser(
+        "metrics", help="Report component metrics and enforce hard limits."
+    )
+    metrics.add_argument("ruff_report", type=Path)
+    metrics.add_argument("complexipy_report", type=Path)
     junit = subcommands.add_parser("junit-check", help="Check a JUnit XML report.")
     junit.add_argument("path", type=Path)
     audit = subcommands.add_parser("audit-check", help="Interpret a pip-audit JSON report.")
@@ -155,6 +169,7 @@ _PRINTERS: dict[str, Callable[[Policy], list[str]]] = {
     "docstring-format": lambda policy: [_docstring_format(policy)],
     "plugins": _plugins,
     "sync-args": sync_args,
+    "metric-args": metric_args,
     "export-runtime-args": export_runtime_args,
 }
 
@@ -184,6 +199,11 @@ def _policy_problems(args: argparse.Namespace, policy: Policy) -> list[str]:
         problems, warnings = missing_docstrings(policy)
         for warning in warnings:
             print(f"review: {warning}", file=sys.stderr)
+        return problems
+    if args.command == "metrics":
+        visible, problems = metric_report(policy, args.ruff_report, args.complexipy_report)
+        for line in visible:
+            print(line)
         return problems
     raise AdapterError(f"unknown command: {args.command}")
 

@@ -59,6 +59,7 @@ def test_baseline_passes_all_required_stages(
         "config",
         "format",
         "lint",
+        "metrics",
         "types",
         "docs",
         "architecture",
@@ -68,6 +69,25 @@ def test_baseline_passes_all_required_stages(
     ):
         assert_stage(result, stage, "PASS")
     assert any(line.startswith("SKIP online.vulnerabilities") for line in stage_lines(result))
+
+
+def test_large_synthetic_module_fails_metrics_stage(
+    check: Callable[..., object], project_copy: Path
+) -> None:
+    core = project_copy / CORE
+    lines = core.read_text(encoding="utf-8").rstrip("\n").splitlines()
+    lines.extend(["", ""])
+    lines.extend(f"# synthetic padding {index}" for index in range(1687 - len(lines)))
+    core.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert len(core.read_text(encoding="utf-8").splitlines()) == 1687
+    result = check()
+    _assert_failure(result, "metrics", "metric=module_lines")
+    combined = result.stdout + result.stderr
+    assert "observed=1687" in combined
+    assert "threshold=600" in combined
+    assert "rule=metric.module_lines" in combined
+    assert "exception=none" in combined
+    assert any(line == "NOT EXECUTED types" for line in stage_lines(result))
 
 
 def test_format_violation(check: Callable[..., object], project_copy: Path) -> None:

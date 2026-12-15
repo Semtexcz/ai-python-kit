@@ -47,6 +47,11 @@ def test_default_render_has_expected_ownership_and_seed(render) -> None:
     assert 'style = "modular"' in _policy(project)
     assert 'graph = "flat"' in _policy(project)
     assert 'format = "google"' in _policy(project)
+    policy = _policy(project)
+    assert "function_hard_lines = 100" in policy
+    assert "module_hard_lines = 600" in policy
+    assert "cognitive_complexity = 10" in policy
+    assert "nesting_depth = 3" in policy
     assert (project / ".python-version").read_text(encoding="utf-8") == "3.15.3\n"
     pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
     assert 'requires-python = ">=3.11"' in pyproject

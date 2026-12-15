@@ -24,6 +24,20 @@ EXCEPTION_KEYS = frozenset(
         "approved_on",
         "expires_on",
         "approval_ref",
+        "baseline",
+    }
+)
+
+METRIC_RULES = frozenset(
+    {
+        "metric.function_lines",
+        "metric.module_lines",
+        "metric.cognitive_complexity",
+        "ruff.C901",
+        "ruff.PLR0912",
+        "ruff.PLR0913",
+        "ruff.PLR0915",
+        "ruff.PLR1702",
     }
 )
 
@@ -117,7 +131,7 @@ def _parse_date(value: Any, label: str, problems: list[str]) -> date | None:
 def _validate_exception_record(
     record: dict[str, Any], label: str, policy: Policy, problems: list[str]
 ) -> None:
-    missing = EXCEPTION_KEYS - set(record)
+    missing = (EXCEPTION_KEYS - {"baseline"}) - set(record)
     unknown = set(record) - EXCEPTION_KEYS
     if missing:
         problems.append(f"exception {label}: missing {', '.join(sorted(missing))}")
@@ -130,6 +144,16 @@ def _validate_exception_record(
     rule = record.get("rule")
     if isinstance(rule, str) and re.search(r"\s", rule):
         problems.append(f"exception {label}: rule must not contain whitespace")
+    baseline = record.get("baseline")
+    if "baseline" in record and (
+        not isinstance(baseline, int) or isinstance(baseline, bool) or baseline <= 0
+    ):
+        problems.append(f"exception {label}: 'baseline' must be a positive integer")
+    if isinstance(rule, str):
+        if rule in METRIC_RULES and "baseline" not in record:
+            problems.append(f"exception {label}: metric rule '{rule}' requires 'baseline'")
+        if rule not in METRIC_RULES and "baseline" in record:
+            problems.append(f"exception {label}: 'baseline' is only valid for metric rules")
     approved = _parse_date(record.get("approved_on"), f"{label}.approved_on", problems)
     expires = _parse_date(record.get("expires_on"), f"{label}.expires_on", problems)
     if approved and expires and approved > expires:

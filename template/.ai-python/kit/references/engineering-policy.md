@@ -83,13 +83,40 @@ that guarantee. Review those boundaries and use authorized separate runs for
 external tests. Empty and all-skipped execution fail. Coverage uses native
 `branch` and `fail_under` settings.
 
-## Maintainability and security
+## Component metrics and maintainability
 
 Use [ENG-QUAL-01](../engineering/requirements.md#eng-qual-01) and
-[ENG-SEC-01](../engineering/requirements.md#eng-sec-01). Ruff owns lint and format
-thresholds. `[review].function_lines` and `module_lines` default to 60 and 400
-as review triggers. Review the actual risk behind a diagnostic or threshold. Keep a cohesive function intact when a split would only satisfy a threshold.
-Use [the Python review checklist](review-checklist.md) for security and
+[ENG-SEC-01](../engineering/requirements.md#eng-sec-01). Ruff owns lint,
+format and selected hard complexity/argument/branch/statement/nesting rules.
+`[review]` owns two levels: review triggers and hard limits. Existing
+`function_lines` (60) and `module_lines` (400) remain review triggers; separate
+`function_hard_lines` (100) and `module_hard_lines` (600) are hard limits.
+Trigger metrics also cover cyclomatic complexity (10), cognitive complexity
+(10), arguments (5), branches (10), statements (30), and nesting depth (3).
+`cognitive_complexity_hard` and `nesting_depth_hard` are optional and have no
+mandatory default. The project policy file records effective values; the
+Python Kit `docs/policies.md` defines complete semantics.
+
+Line counts are physical lines including comments, docstrings and blank lines.
+A function span runs from decorators or `def` through its last body statement;
+nested functions count in the parent and separately. Only `[project].source`
+production files are measured; configured test roots and kit/cache/build paths
+are excluded. Generated code counts unless a scoped human-approved exception
+names the exact path or path:symbol target.
+
+The unified check reports `REVIEW metrics:` findings for triggers (exit 0) and
+fails hard limits unless an exact `[[exceptions]]` record has rule, target,
+owner, human approval, expiry and a `baseline` cap at least as high as the
+observed value. Covered violations remain visible as `EXCEPTION metrics:`.
+Metric rules are `metric.function_lines`, `metric.module_lines`,
+`metric.cognitive_complexity`, and native `ruff.C901`, `ruff.PLR0912`,
+`ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702`.
+Disposition every applicable trigger in review evidence; a green gate does not
+prove cohesion or make mechanical splitting acceptable. Keep a cohesive
+function or module intact when a split would only satisfy a threshold. Machine
+validation cannot authenticate approval; agents cannot raise thresholds,
+disable checks or approve their own exceptions. Use
+[the Python review checklist](review-checklist.md) for security and
 compatibility checks.
 
 ## Profiles

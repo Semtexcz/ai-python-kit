@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import configparser
 import re
-import subprocess
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
+from .compatibility import validate_python_compatibility
 from .dependency_rules import RESERVED_GROUP, validate_verification_requirements
 from .docstrings import (
     DOCSTRING_CATEGORIES,
@@ -17,6 +17,7 @@ from .docstrings import (
     DOCSTRING_SCOPES,
     validate_native_docstrings,
 )
+from .metric_policy import REVIEW_DEFAULTS, REVIEW_KEYS
 from .policy import CONFIG_DIR, Policy, read_toml, repo_path, table, validate_exceptions
 
 PROFILES = frozenset(
@@ -67,7 +68,7 @@ POLICY_SECTION_KEYS = {
     "typing": {"annotation_scope", "scope_reference"},
     "docstrings": {"format", "scope", "public_detail", "private_detail", "language", "categories"},
     "testing": {"categories", "plugins"},
-    "review": {"function_lines", "module_lines"},
+    "review": set(REVIEW_KEYS),
 }
 
 
@@ -98,8 +99,6 @@ DUPLICATE_CONFIG_FILES = {
     "pytest.ini": "pytest.ini",
     "tox.ini": "pytest.ini",
 }
-SUPPORTED_PYTHON_SERIES = ("3.11", "3.12", "3.13", "3.14", "3.15")
-PYTHON_PATCH_PATTERN = re.compile(r"^3\.(11|12|13|14|15)\.(0|[1-9][0-9]*)$")
 PACKAGE_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$")
 VERIFICATION_COMMAND = "just --justfile .ai-python/kit/justfile"
 
@@ -184,108 +183,6 @@ def _known_config_conflicts(root: Path, problems: list[str]) -> None:
                 problems.append(
                     f"duplicate [{section}] in setup.cfg; redirect it to the kit config",
                 )
-
-
-def _declared_python_minimum(pyproject: dict[str, Any], problems: list[str]) -> str | None:
-    requires = table(pyproject, "project").get("requires-python")
-    if not isinstance(requires, str) or not requires.strip():
-        problems.append(
-            "policy: pyproject.toml [project].requires-python must declare a supported minimum",
-        )
-        return None
-    minimum: tuple[int, int] | None = None
-    for clause in requires.split(","):
-        matched = re.fullmatch(r"\s*(>=|~=)\s*(\d+)\.(\d+)(?:\.\d+)?\s*", clause)
-        if matched:
-            candidate = (int(matched.group(2)), int(matched.group(3)))
-            if minimum is None or candidate > minimum:
-                minimum = candidate
-    if minimum is None:
-        problems.append(
-            f"policy: pyproject.toml requires-python '{requires}' must declare a supported "
-            "lower bound such as '>=3.11'",
-        )
-        return None
-    series = f"{minimum[0]}.{minimum[1]}"
-    if series not in SUPPORTED_PYTHON_SERIES:
-        problems.append(
-            f"policy: pyproject.toml requires-python minimum {series} is unsupported; "
-            "supported stable series are 3.11-3.15",
-        )
-        return None
-    return series
-
-
-def _validate_selector_text(selector: str, minimum: str | None, problems: list[str]) -> None:
-    if not PYTHON_PATCH_PATTERN.fullmatch(selector):
-        if selector in SUPPORTED_PYTHON_SERIES:
-            problems.append(
-                f".python-version must select an exact supported CPython patch "
-                f"(3.11-3.15), not minor-only '{selector}'; migrate it explicitly per "
-                ".ai-python/kit/references/engineering-policy.md"
-                "#python-compatibility-and-verification",
-            )
-        elif re.fullmatch(r"3\.\d+\.\d+", selector):
-            problems.append(
-                f"unsupported Python version '{selector}' in .python-version; "
-                "supported stable series are 3.11-3.15",
-            )
-        else:
-            problems.append(
-                f".python-version must select an exact supported CPython patch such as "
-                f"3.15.3; found '{selector}'",
-            )
-        return
-    if minimum is not None:
-        selected_series = ".".join(selector.split(".")[:2])
-        if selected_series < minimum:
-            problems.append(
-                f".python-version selects Python {selector} below the requires-python "
-                f"minimum {minimum}",
-            )
-
-
-def _validate_native_python_targets(root: Path, minimum: str, problems: list[str]) -> None:
-    ruff_path = root / CONFIG_DIR / "ruff.toml"
-    if ruff_path.is_file():
-        actual_target = read_toml(ruff_path).get("target-version")
-        expected_target = f"py{minimum.replace('.', '')}"
-        if actual_target != expected_target:
-            problems.append(
-                f"{CONFIG_DIR / ruff_path.name}: target-version must be "
-                f"'{expected_target}' to match requires-python minimum {minimum}",
-            )
-    mypy_path = root / CONFIG_DIR / "mypy.ini"
-    if mypy_path.is_file():
-        parser = configparser.ConfigParser(interpolation=None)
-        try:
-            parser.read(mypy_path, encoding="utf-8")
-        except configparser.Error as exc:
-            problems.append(f"{CONFIG_DIR / mypy_path.name}: invalid configuration: {exc}")
-        else:
-            actual_version = parser.get("mypy", "python_version", fallback="").strip()
-            if actual_version != minimum:
-                problems.append(
-                    f"{CONFIG_DIR / mypy_path.name}: python_version must be '{minimum}' "
-                    f"to match requires-python minimum {minimum}",
-                )
-
-
-def _validate_python_compatibility(root: Path, problems: list[str]) -> None:
-    pyproject_path = root / "pyproject.toml"
-    minimum = (
-        _declared_python_minimum(read_toml(pyproject_path), problems)
-        if pyproject_path.is_file()
-        else None
-    )
-    selector_path = root / ".python-version"
-    if not selector_path.is_file():
-        problems.append("policy: missing .python-version exact verification selector")
-    else:
-        selector = selector_path.read_text(encoding="utf-8").strip()
-        _validate_selector_text(selector, minimum, problems)
-    if minimum is not None:
-        _validate_native_python_targets(root, minimum, problems)
 
 
 def _package_root(
@@ -492,14 +389,37 @@ def _validate_testing_table(policy: Policy, problems: list[str]) -> None:
         problems.append("policy: [testing].plugins must not contain blank names")
 
 
+def _validate_review_thresholds(review: dict[str, Any], problems: list[str]) -> None:
+    keys = set(REVIEW_DEFAULTS) | {"cognitive_complexity_hard", "nesting_depth_hard"}
+    values: dict[str, int] = {}
+    for key in sorted(review.keys() & keys):
+        value = review[key]
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            problems.append(f"policy: [review].{key} must be a positive integer")
+        else:
+            values[key] = value
+    pairs = (
+        ("function_lines", "function_hard_lines"),
+        ("module_lines", "module_hard_lines"),
+        ("cognitive_complexity", "cognitive_complexity_hard"),
+        ("nesting_depth", "nesting_depth_hard"),
+    )
+    for trigger_key, hard_key in pairs:
+        trigger = values.get(trigger_key, REVIEW_DEFAULTS[trigger_key])
+        if hard_key not in values:
+            continue
+        hard = values[hard_key]
+        if hard < trigger:
+            problems.append(
+                f"policy: [review].{hard_key} must be at least {trigger_key} ({trigger})"
+            )
+
+
 def _validate_review_table(policy: Policy, problems: list[str]) -> None:
     if "review" not in policy.data:
         return
     review = _require_table(policy.data, "review", problems)
-    for key in sorted(review.keys() & POLICY_SECTION_KEYS["review"]):
-        value = review[key]
-        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-            problems.append(f"policy: [review].{key} must be a positive integer")
+    _validate_review_thresholds(review, problems)
 
 
 def _validate_engineering_tables(policy: Policy, problems: list[str]) -> None:
@@ -572,47 +492,5 @@ def validate_policy(policy: Policy) -> list[str]:
     _known_config_conflicts(policy.root, problems)
     _validate_native_references(policy.root, problems)
     validate_native_docstrings(policy, problems)
-    _validate_python_compatibility(policy.root, problems)
-    return problems
-
-
-def _git(target: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(target), *args],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-
-def adoption_preflight(target: Path) -> list[str]:
-    """Refuse a dirty, colliding, symlinked, or duplicate-config adoption target.
-
-    Checks reuse the read-only native configuration conflict inventory. Tool
-    flags and CI checks remain part of the owner's pre-integration review.
-
-    Args:
-        target: Existing project directory.
-
-    Returns:
-        Human-readable problems.
-    """
-    problems: list[str] = []
-    if not target.is_dir():
-        return [f"adoption: target '{target}' is not a directory"]
-    inside = _git(target, "rev-parse", "--is-inside-work-tree")
-    if inside.returncode != 0 or inside.stdout.strip() != "true":
-        return [f"adoption: target '{target}' is not a Git worktree"]
-    status = _git(target, "status", "--porcelain")
-    if status.returncode != 0:
-        problems.append(f"adoption: cannot inspect Git status: {status.stderr.strip()}")
-    elif status.stdout.strip():
-        problems.append("adoption: target worktree is not clean")
-    for relative in (".ai-python", ".copier-answers.ai-python-kit.yml"):
-        path = target / relative
-        if path.is_symlink():
-            problems.append(f"adoption: reserved path '{relative}' is a symlink")
-        elif path.exists():
-            problems.append(f"adoption: reserved path '{relative}' already exists")
-    _known_config_conflicts(target, problems)
+    validate_python_compatibility(policy.root, problems)
     return problems

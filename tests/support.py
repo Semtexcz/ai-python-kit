@@ -187,6 +187,7 @@ dependencies = []
 
 [dependency-groups]
 ai-python-kit = [
+    "complexipy==9.0.0",
     "coverage==7.17.5",
     "deptry==0.25.1",
     "flake8==7.5.0",

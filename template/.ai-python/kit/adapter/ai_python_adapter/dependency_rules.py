@@ -10,6 +10,7 @@ from .policy import Policy, read_toml, table, valid_exceptions
 
 RESERVED_GROUP = "ai-python-kit"
 VERIFICATION_TOOL_PINS = {
+    "complexipy": "9.0.0",
     "coverage": "7.17.5",
     "deptry": "0.25.1",
     "flake8": "7.5.0",

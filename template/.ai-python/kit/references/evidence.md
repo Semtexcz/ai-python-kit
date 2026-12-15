@@ -15,7 +15,7 @@ A missing required stage is **not executed**.
 - Policy schema and template revision.
 - Interpreter and tool versions.
 - Command and mode, for example `just --justfile .ai-python/kit/justfile --working-directory . check`.
-- One outcome and exit code per stage: config, format, lint, types, docs, architecture, dependencies, secrets, tests, online.
+- One outcome and exit code per stage: config, format, lint, metrics, types, docs, architecture, dependencies, secrets, tests, online.
 - Test counts and coverage summary.
 - Applicable exception IDs.
 - Remaining findings and unexecuted checks.
@@ -31,6 +31,7 @@ Command: just --justfile .ai-python/kit/justfile --working-directory . check
 PASS config
 PASS format
 PASS lint
+PASS metrics (REVIEW entries and dispositions below)
 PASS types
 PASS docs
 PASS architecture
@@ -40,5 +41,12 @@ PASS tests (42 passed; line 93.1%, branch 88.4%)
 SKIP online.vulnerabilities (offline mode)
 Exit: 0
 ```
+
+Record component metric review evidence alongside gate output: each
+`REVIEW metrics:` line needs a reasoned disposition tied to the reviewed
+revision, for example cohesive responsibility confirmed, simplification chosen,
+or a concrete follow-up finding. List `EXCEPTION metrics:` records with their
+exception ID and baseline. A missing disposition means semantic acceptance is
+not complete even when the deterministic stage passed.
 
 For a failed run, record the failed stage and exit code, then list later stages as not executed. Keep the local result scoped to the measured revision. An online audit is a result for its provider and time, not a permanent claim.

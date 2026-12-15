@@ -16,6 +16,7 @@ still needs the maintainer's license and notice review.
 | Ruff | 0.17.6 | MIT | PyPI `ruff==0.17.6` |
 | mypy | 2.4.1 | MIT | PyPI `mypy==2.4.1` |
 | pytest | 9.2.0 | MIT | PyPI `pytest==9.2.0` |
+| Complexipy | 9.0.0 | MIT | PyPI `complexipy==9.0.0` |
 | coverage.py | 7.17.5 | Apache-2.0 | PyPI `coverage==7.17.5` |
 | pytest-socket | 0.8.1 | MIT | PyPI `pytest-socket==0.8.1` |
 | pydoclint | 0.12.0 | MIT | PyPI `pydoclint==0.12.0` |
@@ -72,6 +73,7 @@ archive digest, and renders a consumer project on each matrix interpreter.
 | `lint-imports --config` with layers, forbidden, and acyclic-siblings contracts | Keeps valid directions and reports direct and transitive forbidden edges and cycles. `--config` is deprecated in 2.17 but remains the documented command. |
 | `deptry` with `[tool.deptry]` | Reports missing (`DEP001`), unused (`DEP002`), transitive (`DEP003`), and development-only (`DEP004`) imports on production paths. |
 | `pytest` with `-p pytest_socket --disable-socket` and JUnit XML | Denies Python socket creation and exposes zero/all-skipped suites through the adapter. |
+| `complexipy --isolated --max-complexity-allowed ... --output-format json` | Measures Sonar/Campbell cognitive complexity per function; the adapter applies policy review thresholds and optional hard limits, with exact baseline exceptions. |
 | `coverage run`/`report` with native ConfigParser file | Applies line or branch mode and `fail_under`; a threshold failure stops the tests stage. |
 | `gitleaks dir --redact=100 --config` | Detects synthetic provider credentials in the worktree, honors ignored cache/evidence paths, and fails on a broken executable. |
 | `pip-audit --no-deps --disable-pip --strict --format json` on exported graphs | Reports advisories, returns nonzero on vulnerability findings, and leaves malformed or skipped provider data visible to the adapter. |
@@ -86,9 +88,16 @@ archive digest, and renders a consumer project on each matrix interpreter.
 - pydoclint checks structure and names, not whether the described behavior, units, or assumptions are correct.
 - deptry uses static import scanning; plugins, subprocess use, and dynamic imports need review.
 - pip-audit results depend on the provider and time of the run. Offline mode does not claim current advisory status.
+- Complexipy measures nested functions as part of the enclosing function; line counts measure nested functions both separately and inside the parent span. Ruff `PLR1702` is a preview rule pinned at 0.17.6; policy can opt into a nesting hard limit while generated projects keep review-only nesting by default. Duplication detection remains advisory and has no mandatory gate.
 - The supported acceptance target is Linux with stable CPython series
   3.11–3.15; the maintainer matrix executes the verified patch releases on
   Linux x86-64. Non-Linux platforms, other architectures, free-threaded builds,
   pre-release interpreters, and pre-existing consumer pilot coverage on every
   series remain unverified. Existing minor-only `.python-version` consumers
   must complete the [explicit migration](lifecycle.md#migrate-existing-python-version-selectors).
+
+Complexipy 9.0.0 was selected for cognitive complexity after comparing a
+stdlib reimplementation and evaluating duplication reporting separately. It has
+no runtime dependencies and publishes CPython 3.11–3.15 Linux x86-64 wheels.
+The pinned probe distinguished flat guard clauses from nested conditionals and
+validated boundary behavior for the configured trigger and optional hard limit.

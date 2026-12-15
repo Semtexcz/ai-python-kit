@@ -173,9 +173,90 @@ approved_by = "maintainer"
 approved_on = "2025-01-01"
 expires_on = "2025-12-31"
 approval_ref = "https://example.invalid/1"
+baseline = 15
 """
         )
     return "expired on"
+
+
+def _bad_module_hard_limit(project: Path) -> str:
+    _replace(project / ".ai-python/policy.toml", "module_hard_lines = 600", "module_hard_lines = 0")
+    return "[review].module_hard_lines must be a positive integer"
+
+
+def _hard_limit_below_trigger(project: Path) -> str:
+    _replace(
+        project / ".ai-python/policy.toml", "function_hard_lines = 100", "function_hard_lines = 40"
+    )
+    return "function_hard_lines must be at least function_lines"
+
+
+def _optional_hard_limit_below_trigger(project: Path) -> str:
+    _replace(
+        project / ".ai-python/policy.toml",
+        "cognitive_complexity = 10",
+        "cognitive_complexity = 10\ncognitive_complexity_hard = 5",
+    )
+    return "cognitive_complexity_hard must be at least cognitive_complexity"
+
+
+def _malformed_metric_baseline(project: Path) -> str:
+    with (project / ".ai-python/policy.toml").open("a", encoding="utf-8") as handle:
+        handle.write(
+            """
+[[exceptions]]
+id = "metric-baseline"
+rule = "metric.function_lines"
+target = "src/example/core.py:greet"
+reason = "Legacy baseline."
+owner = "team"
+approved_by = "maintainer"
+approved_on = "2026-11-20"
+expires_on = "2027-11-20"
+approval_ref = "https://example.invalid/1"
+baseline = 0
+"""
+        )
+    return "'baseline' must be a positive integer"
+
+
+def _metric_exception_without_baseline(project: Path) -> str:
+    with (project / ".ai-python/policy.toml").open("a", encoding="utf-8") as handle:
+        handle.write(
+            """
+[[exceptions]]
+id = "metric-no-baseline"
+rule = "metric.module_lines"
+target = "src/example/core.py"
+reason = "Legacy baseline."
+owner = "team"
+approved_by = "maintainer"
+approved_on = "2026-11-20"
+expires_on = "2027-11-20"
+approval_ref = "https://example.invalid/1"
+"""
+        )
+    return "metric rule 'metric.module_lines' requires 'baseline'"
+
+
+def _non_metric_exception_with_baseline(project: Path) -> str:
+    with (project / ".ai-python/policy.toml").open("a", encoding="utf-8") as handle:
+        handle.write(
+            """
+[[exceptions]]
+id = "dependency-baseline"
+rule = "dependency.runtime"
+target = "requests"
+reason = "Legacy baseline."
+owner = "team"
+approved_by = "maintainer"
+approved_on = "2026-11-20"
+expires_on = "2027-11-20"
+approval_ref = "https://example.invalid/1"
+baseline = 5
+"""
+        )
+    return "'baseline' is only valid for metric rules"
 
 
 def _minor_only_selector(project: Path) -> str:
@@ -252,6 +333,12 @@ MUTATIONS: list[tuple[Callable[[Path], str], str]] = [
     (_custom_docstrings_without_categories, "docstring categories"),
     (_empty_test_categories, "test categories"),
     (_bad_review_threshold, "review threshold"),
+    (_bad_module_hard_limit, "review hard limit"),
+    (_hard_limit_below_trigger, "hard below trigger"),
+    (_optional_hard_limit_below_trigger, "optional hard below trigger"),
+    (_malformed_metric_baseline, "malformed metric baseline"),
+    (_metric_exception_without_baseline, "metric baseline missing"),
+    (_non_metric_exception_with_baseline, "non-metric baseline"),
     (_unsupported_profile, "unsupported profile"),
     (_bad_quality, "bad quality"),
     (_incompatible_schema, "schema"),
@@ -311,6 +398,7 @@ def test_unknown_nested_policy_key_fails(render, section: str) -> None:
         ("categories = []", "categories = false", "[docstrings].categories"),
         ("plugins = []", "plugins = false", "[testing].plugins"),
         ("function_lines = 60", "function_lines = true", "[review].function_lines"),
+        ("module_hard_lines = 600", "module_hard_lines = true", "[review].module_hard_lines"),
     ),
 )
 def test_policy_wrong_types_fail(render, original: str, replacement: str, diagnostic: str) -> None:

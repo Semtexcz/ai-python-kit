@@ -13,9 +13,10 @@ Schema 1 rejects unknown root keys and unknown keys in `project`,
 `architecture`, `dependencies`, `typing`, `docstrings`, `testing`, and
 `review`. Diagnostics name the section and invalid key or type. Optional
 review thresholds, a typing scope reference outside custom scope, and docstring
-categories outside custom scope may be omitted. Dependency group and extra
-names belong to the native project manifest. Exception records keep their
-specified fields and exact approval scope.
+categories outside custom scope may be omitted; omitted review thresholds use
+the documented compatibility defaults. Dependency group and extra names belong
+to the native project manifest. Exception records keep their specified fields,
+exact approval scope, and the optional metric `baseline` cap described below.
 
 ## Architecture and component contracts
 
@@ -103,9 +104,28 @@ a flake.
 
 Use coverage.py native config in `.ai-python/config/coverage.ini` for line/branch mode, source/include/exclude, and the effective `fail_under`. Clear old measurements and report after each successful deterministic run. Review meaningful uncovered branches and threshold changes. Record seeds, dependencies and environment for optional property-based tools such as Hypothesis. [pytest documentation](https://docs.pytest.org/). [pytest-socket](https://github.com/miketheman/pytest-socket). [coverage.py configuration](https://coverage.readthedocs.io/en/latest/config.html).
 
-## Maintainability and security
+## Component metrics and maintainability
 
-Use Ruff native config for lint/format, dead local code indicators (`F401`, `F841`), cyclomatic complexity (`C901`), and optionally `PLR0912` branches, `PLR0915` statements, and `PLR0913` arguments. Function and module line counts, dead public code, redundant implementations, and premature abstractions are advisory. Give teams optional `[review]` positive integer fields `function_lines` (default 60) and `module_lines` (default 400) as review triggers. Review thresholds and cohesion using [ENG-QUAL-01](../template/.ai-python/kit/engineering/requirements.md#eng-qual-01). [Ruff rule index](https://docs.astral.sh/ruff/rules/).
+Use Ruff native config for lint/format, dead local code indicators (`F401`, `F841`), and the hard maintainability rules the project selects: cyclomatic complexity (`C901`), branches (`PLR0912`), arguments (`PLR0913`), statements (`PLR0915`), and nested blocks (`PLR1702`, preview). Ruff owns those hard thresholds and their exact rule codes. Generated projects seed `C901` and, outside minimal quality, `PLR0913`; existing native configuration and stricter gates remain authoritative.
+
+The unified check adds a deterministic `metrics` stage after lint. It measures production Python files only, reports location-aware review triggers without failing, and fails hard-limit violations unless an exact approved exception covers them. It uses pinned native tools for measurement and the policy adapter only for the missing counting, matching and exit behavior:
+
+| Metric | Trigger key (default) | Hard owner and default | Measurement |
+| --- | --- | --- | --- |
+| Function physical lines | `function_lines` (60) | `function_hard_lines` (100) | Adapter AST span |
+| Module physical lines | `module_lines` (400) | `module_hard_lines` (600) | Physical file lines |
+| Cyclomatic complexity | `cyclomatic_complexity` (10) | Ruff `C901` `max-complexity` (preset 15/12/10) | Ruff `C901` |
+| Arguments | `arguments` (5) | Ruff `PLR0913` `max-args` (preset 7/5) | Ruff `PLR0913` |
+| Branches | `branches` (10) | Ruff `PLR0912` `max-branches` when selected | Ruff `PLR0912` |
+| Statements | `statements` (30) | Ruff `PLR0915` `max-statements` when selected | Ruff `PLR0915` |
+| Cognitive complexity | `cognitive_complexity` (10) | Optional `cognitive_complexity_hard` (unset; no mandatory default) | Complexipy 9.0.0 |
+| Nesting depth | `nesting_depth` (3) | Ruff `PLR1702` `max-nested-blocks` when selected, or optional `nesting_depth_hard` | Ruff `PLR1702` preview |
+
+Line counts are physical lines: comments, docstrings and blank lines count. A module counts every physical line. A function spans its decorators or `def` line through the last body statement line; nested functions count inside the enclosing span and are also measured separately. Production scope comes from `[project].source`; configured test roots are subtracted and `.ai-python`, virtual environments, dependency/build caches and VCS metadata are excluded. Test files, fixtures and generated code have no implicit magic exclusion: generated modules count as production unless a scoped exception names the exact path or path:symbol target. Duplication detection was evaluated as advisory only and has no mandatory gate; coverage.py remains test-assurance evidence, not an architecture score. No single composite quality score is produced.
+
+Thresholds are maxima: a finding appears only when the observed value exceeds the configured threshold. Trigger findings print `REVIEW metrics: ...` with file, line, symbol when applicable, observed value, configured threshold, exact target and rule, and normally exit zero. Hard-limit violations print an error and fail the `metrics` stage unless an exact exception matches `rule` and `target` and its approved `baseline` is at least the observed value; an exception-covered violation stays visible as `EXCEPTION metrics: ...`. A missing, expired, mismatched or out-of-scope exception never suppresses a finding, and worsening beyond the approved baseline fails.
+
+Metric exception rules are `metric.function_lines` (target path), `metric.module_lines` (target path), `metric.cognitive_complexity` (target path:symbol), and native codes `ruff.C901`, `ruff.PLR0912`, `ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702` (target path:symbol). Metric exception records require the positive integer `baseline`; non-metric rules must not use it. The machine validates shape, exact matching, dates and the baseline cap. Human authorization is still required in `approved_by` and `approval_ref`; an agent cannot raise thresholds, disable the stage, add a blanket exclusion or approve its own exception. Existing projects adopt the approved defaults without rewriting old policy files; a configured line trigger above the default hard value keeps its trigger and uses the trigger as the effective compatibility cap until the owner records explicit hard limits. Explicit hard limits must be at least their trigger. Review [ENG-QUAL-01](../template/.ai-python/kit/engineering/requirements.md#eng-qual-01) and the [review checklist](../template/.ai-python/kit/references/review-checklist.md); line counts and complexity are signals, not proof of cohesion or correctness. Avoid mechanical splitting to satisfy a number. [Ruff rule index](https://docs.astral.sh/ruff/rules/).
 
 Select Ruff security rules `S102`, `S105`–`S107`, and `S307` as initial controls for risky constructs and hardcoded credentials. Use Gitleaks and the online dependency check specified in [Verification](verification.md). Review configuration and secret boundaries, justified constants, explicit errors
 and the public interface under
