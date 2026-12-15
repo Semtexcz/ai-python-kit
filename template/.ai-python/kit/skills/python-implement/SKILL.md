@@ -35,6 +35,10 @@ Use the [Python evidence format](../../references/evidence.md) to report per-sta
 
 If a required check fails, fix the implementation or raise the conflict. Do not weaken the gate, delete a meaningful test, or lower a threshold to obtain a pass. See [guardrails](../../references/guardrails.md).
 
+## Non-blocking CI handoff
+
+After local verification passes and publication is authorized, push/update the candidate and make at most one bounded lookup to associate the remote run with the exact candidate SHA. If no run is visible yet, record that fact. Do not wait on `gh run watch`, sleep or repeatedly poll remote CI. Continue independent useful work, or finish the session with the [non-blocking handoff record](../../references/evidence.md#non-blocking-ci-handoff): candidate SHA, local results, CI run URL/ID if available, required Python 3.11–3.15 matrix jobs, truthful PENDING/PASS/FAIL/NOT EXECUTED/SUPERSEDED status, next action and reviewer responsibility. Pending or missing CI is not acceptance; release authorization and merge remain separate.
+
 ## Example
 
 Positive: add a blank-name rejection in the core function, extend the normal and boundary tests, update the public docstring, run the check, and disposition the new module-size trigger with the cohesive responsibility that requires it.

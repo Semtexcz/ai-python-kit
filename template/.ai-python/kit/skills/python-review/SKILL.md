@@ -21,6 +21,7 @@ Apply [ENG-REV-01](../../engineering/requirements.md#eng-rev-01) and use the [en
 5. Assess component responsibilities, cohesion, dependency direction, coupling, state transitions, size trends, public surface and proportionality. Evaluate simplification and existing alternatives for substantial growth or repeated defects, not only file length. A cohesive component may justify a review trigger; mechanically split but tightly coupled modules remain a design finding even when the deterministic gate is green. Inspect `ARCHITECTURE metrics:` summary, cycles, isolated nodes and baseline new-debt versus legacy-debt deltas; confirm configured ratchet findings have exact human-approved exceptions and interpret the static graph alongside runtime coupling.
 6. Verify pytest scope and regression evidence on the parent revision. For Python API and CLI changes, trace caller behavior, types and docstrings together.
 7. Check package direction, uv and deptry evidence, suppressions, validation and redacted security results with the Python checklist. Check that metric exceptions have exact scope, an approved `baseline`, expiry and plausible human authorization.
+8. For hosted verification, resume from the [non-blocking CI handoff](../../references/evidence.md#non-blocking-ci-handoff): match the candidate SHA and required Python 3.11–3.15 matrix jobs to actual run/job logs and record real outcomes. Pending, missing/not visible, failed or superseded CI cannot satisfy acceptance; do not infer hosted results from local runs.
 
 ## Report
 

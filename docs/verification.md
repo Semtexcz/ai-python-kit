@@ -70,6 +70,28 @@ The implementation uses a fixed recipe sequence and native exit codes. Stop at t
 
 Record revision, dirty-tree status and changed paths or a diff fingerprint, policy schema and template revision, interpreter and tool versions, entry command/mode, per-stage outcome and exit code, test and coverage summary, and relevant exception IDs. CI preserves results as redacted logs and approved artifacts. For online audit distinguish the check result from a deterministic claim about an evolving vulnerability database. Local success applies to the recorded revision/worktree and measured scope.
 
+## Non-blocking CI handoff
+
+The Python kit applies the shared
+[non-blocking external verification contract](https://github.com/Semtexcz/ai-software-engineering-kit/issues/5)
+until a reviewed shared export is available; the embedded Engineering Kit
+snapshot stays unchanged. After local verification and authorized publication,
+the implementation session records a handoff with candidate SHA, local evidence,
+one bounded CI run lookup reference when visible, the required Python maintainer
+matrix (3.11.18, 3.12.16, 3.13.18, 3.14.11, 3.15.3), truthful status, next
+action and reviewer responsibility. It does not use blocking watch commands,
+sleeps or repeated polling; when no independent work remains, the session ends.
+
+Status vocabulary is **PENDING**, **PASS**, **FAIL**, **NOT EXECUTED** and
+**SUPERSEDED** for an older-revision run. Independent verification resumes from
+the handoff, matches the checked-out revision in actual run/job logs to the
+exact candidate SHA, checks every required matrix job and records real outcomes.
+Pending, missing/not visible, failed or superseded CI cannot satisfy acceptance.
+The canonical local/CI gates, consumer ownership and separate release
+authorization remain unchanged. See the
+[Python evidence contract](../template/.ai-python/kit/references/evidence.md#non-blocking-ci-handoff)
+and [scenario examples](../template/.ai-python/kit/references/examples.md#non-blocking-ci-handoff-scenarios).
+
 ## Semantic review and audit
 
 Review the actual diff against the request, policy and gate evidence. Trace important behavior through call sites, interfaces and tests. Examine maintainability, simplicity, coupling, contracts, scientific correctness where applicable, changes to tests and docs, and dependency decisions. Explicitly identify every applicable component-metric `REVIEW metrics:` trigger from the unified check and record a reasoned disposition, or state why the stage was unavailable (see the [review checklist](../template/.ai-python/kit/references/review-checklist.md)). Evaluate responsibilities, cohesion, coupling, state transitions, size trends and proportionality, not only line counts; compare simplification and alternatives for substantial growth, and reject mechanical splitting. A green deterministic gate cannot substitute for semantic review or maintainer acceptance. Identify an issue with severity, path, evidence and remedy. For an audit, establish repository scope and assess recurring risks, exceptions, missing evidence and policy suitability across the project. Keep observed violations, recommendations, accepted exceptions, and unknowns distinct. A report names the reviewer, analyzed revision, inspected files, commands actually run, findings, disposition and remaining gaps. Maintainers resolve findings, exceptions, and acceptance under [approval rules](skills.md#approvals-and-exceptions).
@@ -97,6 +119,7 @@ Implement with pytest in temporary Git repositories, tagged local Copier sources
 | A15 | Clean generated consumer passes. Boundary fixtures just below, at and above each metric threshold produce documented review or failure outcomes; malformed policy, hard-below-trigger, missing/malformed/expired/out-of-scope metric exceptions and baseline worsening fail. A synthetic ~1,687-line module fails the 600-line hard limit. Exceptions stay visible and exact. Local and CI use the same recipe stage. | MVP-07, 09 |
 | A16 | Bounded implementation and remediation routes discover the policy, shared requirements, review checklist and metric evidence without a long prompt. Review evidence dispositions every applicable trigger or explains unavailability; a missing disposition is not full acceptance. Synthetic growth, justified cohesive and mechanically split tightly coupled controls demonstrate semantic judgment beyond a green gate, and no agent self-approves an exception. | MVP-07, 08 |
 | A17 | Known-value chain, diamond, isolated/disconnected, cycle, layered and mechanically fragmented fixtures verify exact fan-in/out, instability, SCC, propagation cost and condensation depth values with repeatable ordering. Machine evidence binds revision/worktree, scope, tools, policy, exclusions and unknowns; baselines distinguish new and legacy debt; missing or incompatible baselines fail; advisory and opt-in ratchet behavior plus scoped exceptions are exercised. Native contract violations still fail. Dogfood runs on the Python Kit adapter; rendered local/CI evidence matches and lifecycle init/adopt/update/rollback remain valid. | MVP-05, 07, 09 |
+| A18 | Normal root/adoption routing and short implementation tasks discover the non-blocking CI handoff rule and upstream issue reference. After local verification and authorized push, the handoff records exact candidate SHA, one bounded run reference or not-visible fact, truthful pending status, required Python 3.11–3.15 matrix jobs and reviewer responsibility without watch/sleep/poll loops. Independent verification checks actual run/job revision and outcomes; pending, missing, failed or superseded CI is rejected as acceptance. Short prompts and pending/failed/superseded examples exercise the workflow while canonical gates, consumer ownership, snapshot identity and release authority remain intact. | MVP-09, 10, 11 |
 
 ## Enforcement map
 
@@ -115,6 +138,6 @@ Implement with pytest in temporary Git repositories, tagged local Copier sources
 | MVP-08 skill structure and provenance | Hybrid | A13 plus content and license review |
 | MVP-08 guardrails and semantic review | S | Review the actual diff and evidence using the [skills contract](skills.md) |
 | MVP-08 exceptions and final acceptance | H | A07 and A14 validate shape and exact matching. Maintainer review authenticates the authorization. |
-| MVP-09 unified verification and truthful evidence | Hybrid | A12 plus evidence review |
+| MVP-09 unified verification and truthful evidence | Hybrid | A12, A18 plus evidence review |
 | MVP-10 model-free acceptance | D | A01–A14 run repeatably with injected inputs where needed |
 | MVP-11 standard packaging, reproducibility and portability | Hybrid | A03, A11 and A12 plus supported-platform matrix and pilot evidence |

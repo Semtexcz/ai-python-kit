@@ -52,6 +52,9 @@ coverage. See the [policy map](engineering-policy.md) for effective settings.
 ## Evidence and disposition
 
 Bind findings to the reviewed revision and the [Python check evidence](evidence.md).
-Check exact exception scope, baseline, expiry and human approval. Preserve limits
-of the tested Python environment and of a sampled audit. A green deterministic
-gate cannot substitute for semantic review or maintainer acceptance.
+Check exact exception scope, baseline, expiry and human approval. For hosted
+verification, match the handoff's candidate SHA and required Python 3.11–3.15
+matrix jobs to actual run/job outcomes and reject pending, missing, failed or
+superseded CI as acceptance evidence. Preserve limits of the tested Python
+environment and of a sampled audit. A green deterministic gate cannot substitute
+for semantic review or maintainer acceptance.

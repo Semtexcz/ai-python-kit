@@ -102,6 +102,47 @@ Limits: the online result is scoped to the provider and time above. Semantic
 review of test oracles and docstring meaning remains pending.
 ```
 
+## Non-blocking CI handoff scenarios
+
+Short implementation task prompt:
+
+```text
+Implement the bounded change in this checkout, run the canonical local check,
+and publish the candidate branch when authorized. Do not wait on remote CI;
+finish with a truthful non-blocking handoff.
+```
+
+Pending handoff (implementation session finished without waiting):
+
+```text
+Candidate SHA: 4f2c1a9d0e8b7a6c5d4e3f2a1b0c9d8e7f6a5b4c (dirty: no)
+Local verification: `just --justfile .ai-python/kit/justfile --working-directory . check`
+PASS config/format/lint/metrics/types/docs/architecture/architecture-metrics/dependencies/secrets/tests
+(42 passed; line 93.1%, branch 88.4%); Exit: 0
+Published: pushed branch feat/example at 2026-12-15T10:00Z (authorized)
+CI run: https://github.com/example/project/actions/runs/123456 (associated with exact SHA)
+Required matrix: Python 3.11.18, 3.12.16, 3.13.18, 3.14.11, 3.15.3 — all PENDING
+(SKIP online.vulnerabilities is offline-mode evidence only)
+Acceptance: NOT SATISFIED; independent verifier must check actual job results.
+Next action: verifier resumes this handoff and checks the run/job logs against
+the exact SHA and every required matrix job; merge/release remains unauthorized.
+```
+
+Failed and superseded verification outcomes:
+
+```text
+Verifier report for 4f2c1a9d0e8b7a6c5d4e3f2a1b0c9d8e7f6a5b4c:
+Run https://github.com/example/project/actions/runs/123456
+Python 3.11.18 PASS; 3.12.16 FAIL (tests stage exit 1); 3.13.18 PASS;
+3.14.11 PASS; 3.15.3 NOT EXECUTED.
+Result: NOT ACCEPTED — failed job diagnostic attached; no release or merge.
+
+Verifier report for 5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f:
+Run https://github.com/example/project/actions/runs/123400 was for older SHA
+4f2c1a9d0e8b7a6c5d4e3f2a1b0c9d8e7f6a5b4c and is SUPERSEDED.
+Result: NOT ACCEPTED — no current run for the candidate; required matrix is NOT EXECUTED.
+```
+
 ## Negative cases
 
 A negative report is still evidence. Show the passing baseline, the single introduced violation, the failing stage and diagnostic, and the restored baseline. Never report a negative case as passed because a prerequisite failed for another reason.

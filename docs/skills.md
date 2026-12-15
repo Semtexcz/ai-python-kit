@@ -20,14 +20,25 @@ recommendations remain advisory. Raise incompatible project rules before acting.
 
 | Skill | Trigger and result |
 | --- | --- |
-| `python-implement` | Start an authorized change or refactoring. Inspect policy, review thresholds, similar code, alternatives and relevant contracts. Make a small cohesive change with meaningful tests and docstring updates. Invoke verification and record metric-trigger dispositions. |
-| `python-review` | Review a concrete diff independently of its author. Inspect code, tests, tool output and component-metric triggers; record a reasoned disposition for each applicable trigger and report actionable findings. A green gate does not substitute for semantic review. |
+| `python-implement` | Start an authorized change or refactoring. Inspect policy, review thresholds, similar code, alternatives and relevant contracts. Make a small cohesive change with meaningful tests and docstring updates. Invoke verification and record metric-trigger dispositions. After authorized push, record one bounded non-blocking CI handoff rather than waiting on remote runs. |
+| `python-review` | Review a concrete diff independently of its author. Inspect code, tests, tool output and component-metric triggers; record a reasoned disposition for each applicable trigger and report actionable findings. For hosted verification, resume the non-blocking handoff and check actual matrix jobs against the exact candidate SHA. A green gate does not substitute for semantic review. |
 | `python-audit` | Review project-level engineering risks, scope, metric trends and approved exceptions against actual code and evidence. Reuse the same evidence and findings format as review. |
-| `python-verify` | Run the applicable unified check, report stage outcomes plus `REVIEW`/`EXCEPTION` metric lines, and preserve pending evidence for skipped and unexecuted work. |
+| `python-verify` | Run the applicable unified check, report stage outcomes plus `REVIEW`/`EXCEPTION` metric and `ARCHITECTURE` graph lines, preserve pending evidence for skipped/unexecuted work, and use the non-blocking CI handoff plus independent exact-SHA matrix verification. |
 | `python-architecture` | Select or assess proportionate boundaries, direction, component metrics, advisory graph fitness metrics/baseline deltas and contracts. Reject mechanical splitting; prove static constraints with positive and negative fixtures and do not treat graph metrics as a score or contract replacement. |
 | `python-dependencies` | Compare reuse options, evaluate compatibility and approve-through-maintainer workflow, and review manifest and lock changes. |
 
 Keep six small entries for distinct triggers. Share one review checklist for review and audit and one evidence reference for implementation and verification. Route architecture and dependencies only when relevant. Load scientific or asynchronous guidance in context. Upstream skills supplement these entries and do not replace them.
+
+## Non-blocking CI handoff
+
+Implementation and verification workflows apply the shared
+[non-blocking external verification contract](https://github.com/Semtexcz/ai-software-engineering-kit/issues/5)
+through the Python [evidence reference](../template/.ai-python/kit/references/evidence.md#non-blocking-ci-handoff)
+until a reviewed shared export is available. Root and adoption routing,
+`python-implement`, `python-verify`, `python-review` and `python-audit` all
+route to truthful candidate-SHA handoff records and independent exact-matrix
+verification. Pending, missing, failed or superseded CI is not acceptance; the
+embedded Engineering Kit snapshot is unchanged.
 
 ## Mandatory guardrails
 

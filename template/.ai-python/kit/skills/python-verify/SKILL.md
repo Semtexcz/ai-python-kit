@@ -41,6 +41,12 @@ Record the revision and dirty status, command and mode, tool versions, each stag
 
 Keep online results separate from deterministic offline claims. An online audit describes the provider and time of that run. Offline mode reports online as skipped, not passed.
 
+## Non-blocking CI handoff and independent verification
+
+Follow the [non-blocking CI handoff](../../references/evidence.md#non-blocking-ci-handoff) application of the shared external verification contract. After local verification and authorized publication, record the exact candidate SHA, local results, one bounded CI run lookup reference when visible, required Python 3.11.18–3.15.3 maintainer matrix jobs, truthful status and reviewer responsibility. Do not wait or repeatedly poll remote CI; finish the session when no independent work remains.
+
+When resuming as independent verifier, read the handoff first, confirm the run/job checkout matches the exact candidate SHA, and verify every required matrix job actually passed its canonical gates. Report actual outcomes with run/job references. PENDING, not visible/missing, FAIL or SUPERSEDED CI cannot satisfy acceptance. Hosted results do not authorize merge, release or issue closure.
+
 ## Example
 
 Positive: `check` stops at `types` with exit 1, reports later stages as not executed, and preserves the mypy diagnostic.

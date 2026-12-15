@@ -14,7 +14,7 @@ Use [ENG-REV-01](../../engineering/requirements.md#eng-rev-01) for a named repos
 3. Inspect architecture contracts and whether the mapped modules match the actual package. Review `ARCHITECTURE metrics:` summaries, cyclic SCCs, isolated nodes and baseline deltas, the project-owned baseline scope/tool identity, and whether ratchet exceptions are exact rather than masking new debt.
 4. Review component metric triggers, existing design dispositions and size trends. Check that metric exceptions name exact targets, include `baseline`, have not expired and are not masking new or worsening debt through blanket exclusions or weakened thresholds.
 5. Review dependency declarations, lock changes, the reserved verification group, and every exception's scope and expiry.
-6. Review gate evidence for the recorded revision, including skipped and not-executed stages and missing metric dispositions.
+6. Review gate evidence for the recorded revision, including skipped and not-executed stages and missing metric dispositions. Verify CI handoff records use exact candidate SHAs and actual matrix outcomes; pending, missing, failed or superseded runs are not acceptance evidence.
 7. Look for recurring patterns: repeated suppressions, duplicated implementations, mechanical splitting, weak oracles, flaky tests, hidden failures, undocumented public behavior, and stale baselines.
 
 ## Report

@@ -57,3 +57,24 @@ exception ID and baseline. A missing disposition means semantic acceptance is
 not complete even when the deterministic stage passed.
 
 For a failed run, record the failed stage and exit code, then list later stages as not executed. Keep the local result scoped to the measured revision. An online audit is a result for its provider and time, not a permanent claim.
+
+## Non-blocking CI handoff
+
+This is the Python-specific application of the shared
+[non-blocking external verification contract](https://github.com/Semtexcz/ai-software-engineering-kit/issues/5).
+Until a reviewed shared export is available, keep this Python application in the
+kit references; the embedded Engineering Kit snapshot is unchanged. Do not add
+a scheduler, watcher or polling framework.
+
+After local verification and authorized publication (push or PR update), an implementation session performs at most one bounded lookup to associate the external run with the exact candidate SHA, for example `gh run list --commit <sha> --limit 1 --json ...` or the PR checks response. If the run is not visible yet, record `not visible yet` rather than waiting. Do not use `gh run watch`, sleeps, or repeated polling to await remote CI. Continue independent local work when useful; when none remains, finish the session with a truthful handoff.
+
+The handoff record contains:
+
+- Exact candidate SHA (and branch or PR reference), plus dirty worktree status.
+- Local command, mode, per-stage outcomes, exit code, test/coverage summary and evidence JSON identity when applicable.
+- Authorized publication action and whether it completed.
+- External CI run URL/ID, or `not visible yet` with one lookup boundary; required matrix jobs for the Python maintainer workflow are Python 3.11.18, 3.12.16, 3.13.18, 3.14.11 and 3.15.3.
+- Truthful CI status per run/job using **PENDING**, **PASS**, **FAIL** and **NOT EXECUTED**; a run for an older revision or superseded by a newer push is **SUPERSEDED** and cannot satisfy acceptance.
+- Required next action and independent reviewer responsibility. Never infer acceptance from a pending, missing or absent result.
+
+An independent verifier resumes from the handoff and checks the actual external results against the exact candidate SHA and every required matrix job. The run and job logs must show the checked-out revision and actual stage outcomes; pending, missing/not visible, failed or superseded CI cannot satisfy acceptance. A passing run is evidence for that revision and workflow only; semantic review, release authorization, merge and issue closure remain separate maintainer decisions.
