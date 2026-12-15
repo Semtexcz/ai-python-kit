@@ -117,6 +117,20 @@ def test_maintainer_ci_runs_the_pinned_docs_checks() -> None:
     )
     job = workflow["jobs"]["documentation"]
     steps = job["steps"]
+    verify = workflow["jobs"]["verify"]
+    assert (
+        workflow["env"]["CANDIDATE_SHA"]
+        == "${{ github.event.pull_request.head.sha || github.sha }}"
+    )
+    for job_steps in (steps, verify["steps"]):
+        checkout = next(
+            step for step in job_steps if step.get("uses", "").startswith("actions/checkout@")
+        )
+        assert checkout["with"]["ref"] == "${{ env.CANDIDATE_SHA }}"
+        assert any(
+            'test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"' in step.get("run", "")
+            for step in job_steps
+        )
     text = "\n".join(step.get("run", "") for step in steps)
     env_text = "\n".join(str(value) for step in steps for value in step.get("env", {}).values())
     assert "pre-commit==4.7.0" in text

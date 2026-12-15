@@ -12,24 +12,24 @@ The template requires no Copier tasks, migrations, custom Jinja extensions, or t
 
 ## Initialize
 
-Render into staging outside the target:
+For development, start in a local Git checkout of AI Python Kit. Set
+`REVIEWED_SHA` to the full reviewed source commit and `STAGING` to a new absolute
+path outside the target, on the same filesystem. The `v0.1.0` tag is planned for
+release. Once published and reviewed, it can be used as `--vcs-ref v0.1.0` with
+the GitHub repository as the source.
+
+Render and validate the reviewed development revision:
 
 ```sh
-copier copy --vcs-ref v0.1.0 https://github.com/Semtexcz/ai-python-kit STAGING
-```
-
-No release tag is created by M1/M2. Replace `v0.1.0` with the reviewed tag supplied by the maintainer. A local checkout works for development:
-
-```sh
-copier copy --defaults /path/to/ai-python-kit STAGING
-```
-
-Review the staged answers and seed before promotion:
-
-```sh
-cd STAGING
+KIT_SOURCE="$(git rev-parse --show-toplevel)"
+copier copy --defaults --vcs-ref "${REVIEWED_SHA:?Set the reviewed commit SHA}" \
+  "$KIT_SOURCE" "${STAGING:?Set the staging path}"
+cd "$STAGING"
+uv python install "$(cat .python-version)"
 just --justfile .ai-python/kit/justfile --working-directory . validate
 ```
+
+Review the staged answers and seed before promotion.
 
 `validate` uses the pinned interpreter and standard library only. It rejects blank names, unsafe paths, empty profiles or test categories, unresolved architecture choices, missing native files, duplicate configuration authority, and invalid exception records. It does not install project dependencies or modify tracked files.
 
@@ -45,13 +45,15 @@ Review `.ai-python/kit/bootstrap/README.md`, `.copier-answers.ai-python-kit.yml`
 
 ## Adopt
 
-Start from a clean Git checkpoint on an adoption branch. Render an adoption proposal to scratch:
+Start from a clean Git checkpoint on an adoption branch. Set `KIT_SOURCE` to an
+absolute path to the Python Kit source checkout and `REVIEWED_SHA` to the full
+reviewed commit. Render an adoption proposal to a new scratch path:
 
 ```sh
 copier copy --defaults -d creation_mode=adopt \
   -d display_name="Existing Project" -d distribution_name="existing-project" \
-  -d package=existing_project --vcs-ref v0.1.0 \
-  https://github.com/Semtexcz/ai-python-kit ADOPTION-SCRATCH
+  -d package=existing_project --vcs-ref "${REVIEWED_SHA:?Set the reviewed commit SHA}" \
+  "${KIT_SOURCE:?Set the kit checkout path}" ADOPTION-SCRATCH
 ```
 
 Run the read-only preflight from the project root, using the adapter from the scratch proposal:
@@ -90,7 +92,7 @@ Adoption never rewrites existing source or tests. Configuration conflicts are ex
 Record a narrow baseline instead of weakening the whole gate:
 
 - Add `[[exceptions]]` records with the original finding, owner, tracking reference, current threshold or scope, expiry, and human approval. See [exceptions](#exceptions).
-- Component-metric exceptions must name an exact metric rule and `path` or `path:symbol` target and include a positive integer `baseline` equal to the approved observed maximum. New files or symbols have no matching exception; growing beyond the baseline fails even while the exception is valid. The adapter validates shape, matching, dates and the cap; human approval remains a separate authenticity check.
+- Component-metric exceptions must name an exact metric rule and include a positive integer `baseline` equal to the approved observed maximum. Use an exact repository-relative `path` for `metric.module_lines` and an exact `path:symbol` for function lines, cognitive complexity and Ruff metrics. New files or symbols have no matching exception; growing beyond the baseline fails even while the exception is valid. The adapter validates shape, matching, dates and the cap; human approval remains a separate authenticity check.
 - Put native suppressions in the native config or the exact source line and point the record at them. Never add a blanket directory exclusion or disable the metrics stage.
 - Disposition every `REVIEW metrics:` trigger and record the semantic architecture assessment; never clear a trigger by mechanically splitting cohesive code.
 - Keep active gates for unaffected code.
