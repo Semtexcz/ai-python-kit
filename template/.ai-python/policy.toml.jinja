@@ -18,6 +18,10 @@ style = "{{ architecture_resolved }}"
 reference = "docs/architecture.md"
 graph = "{{ graph_mode }}"
 
+# Advisory graph fitness reporting; see .ai-python/kit/references/engineering-policy.md.
+[architecture.metrics]
+granularity = "module"
+
 [dependencies]
 runtime = "balanced"
 development = "reuse-first"
@@ -43,3 +47,11 @@ plugins = []
 [review]
 function_lines = 60
 module_lines = 400
+function_hard_lines = 100
+module_hard_lines = 600
+cyclomatic_complexity = 10
+cognitive_complexity = 10
+arguments = 5
+branches = 10
+statements = 30
+nesting_depth = 3

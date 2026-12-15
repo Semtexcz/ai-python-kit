@@ -1,5 +1,5 @@
 # Project-owned Ruff configuration selected explicitly by the kit recipe.
-target-version = "py{{ python_version | replace('.', '') }}"
+target-version = "py{{ python_minimum | replace('.', '') }}"
 line-length = 100
 src = ["{{ source_dir }}", "{{ tests_dir }}"]
 
@@ -26,7 +26,8 @@ select = [
 ignore = [
     "D203",
     "D213",
-    {% if quality == 'minimal' %}"D417",{% endif %}
+    "D1",   # Presence follows policy and is checked by the adapter.
+    "D417", # Structured signatures are checked by pydoclint when applicable.
 ]
 
 [lint.mccabe]

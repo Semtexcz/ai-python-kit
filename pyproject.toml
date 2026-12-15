@@ -4,12 +4,16 @@ version = "0.1.0"
 description = "Project-owned Python engineering policy, Copier overlay, and verification workflow."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
 
 [dependency-groups]
 dev = [
+    "complexipy==9.0.0",
     "copier==9.19.1",
     "coverage==7.17.5",
+    "grimp==3.21",
     "mypy==2.4.1",
     "packaging==26.4",
     "pytest==9.2.0",
@@ -18,7 +22,7 @@ dev = [
 ]
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py311"
 line-length = 100
 src = ["tests", "template/.ai-python/kit/adapter"]
 
@@ -57,7 +61,7 @@ convention = "google"
 max-args = 7
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.11"
 check_untyped_defs = true
 no_implicit_optional = true
 show_error_codes = true

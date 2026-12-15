@@ -59,15 +59,36 @@ def test_baseline_passes_all_required_stages(
         "config",
         "format",
         "lint",
+        "metrics",
         "types",
         "docs",
         "architecture",
+        "architecture-metrics",
         "dependencies",
         "secrets",
         "tests",
     ):
         assert_stage(result, stage, "PASS")
     assert any(line.startswith("SKIP online.vulnerabilities") for line in stage_lines(result))
+
+
+def test_large_synthetic_module_fails_metrics_stage(
+    check: Callable[..., object], project_copy: Path
+) -> None:
+    core = project_copy / CORE
+    lines = core.read_text(encoding="utf-8").rstrip("\n").splitlines()
+    lines.extend(["", ""])
+    lines.extend(f"# synthetic padding {index}" for index in range(1687 - len(lines)))
+    core.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert len(core.read_text(encoding="utf-8").splitlines()) == 1687
+    result = check()
+    _assert_failure(result, "metrics", "metric=module_lines")
+    combined = result.stdout + result.stderr
+    assert "observed=1687" in combined
+    assert "threshold=600" in combined
+    assert "rule=metric.module_lines" in combined
+    assert "exception=none" in combined
+    assert any(line == "NOT EXECUTED types" for line in stage_lines(result))
 
 
 def test_format_violation(check: Callable[..., object], project_copy: Path) -> None:
@@ -122,6 +143,48 @@ def test_docstring_formatting_rule(check: Callable[..., object], project_copy: P
     )
     result = check()
     _assert_failure(result, "lint", "D205")
+
+
+def test_redundant_d1_suppression_reports_ruf100(
+    check: Callable[..., object], project_copy: Path
+) -> None:
+    _replace(
+        project_copy,
+        ".ai-python/config/ruff.toml",
+        '    "SIM",\n',
+        '    "RUF",\n    "SIM",\n',
+    )
+    path = project_copy / CORE
+    original = path.read_text(encoding="utf-8")
+    path.write_text("# noqa: D100\n" + original, encoding="utf-8")
+    result = check()
+    _assert_failure(result, "lint", "RUF100")
+    assert "D100" in result.stdout + result.stderr
+    path.write_text(original, encoding="utf-8")
+    restored = check()
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    assert_stage(restored, "lint", "PASS")
+
+
+@pytest.mark.parametrize(
+    ("selector", "diagnostic"),
+    [
+        ("3.12\n", "must pin an exact supported CPython patch"),
+        ("3.12.999\n", "could not find exact Python 3.12.999"),
+    ],
+)
+def test_verification_rejects_minor_only_and_unavailable_exact_selectors(
+    check: Callable[..., object],
+    project_copy: Path,
+    selector: str,
+    diagnostic: str,
+) -> None:
+    (project_copy / ".python-version").write_text(selector, encoding="utf-8")
+    result = check()
+    assert result.returncode != 0
+    assert_stage(result, "config", "FAIL")
+    assert diagnostic in result.stdout + result.stderr
+    assert any(line == "NOT EXECUTED format" for line in stage_lines(result))
 
 
 def test_typing_return_violation(check: Callable[..., object], project_copy: Path) -> None:

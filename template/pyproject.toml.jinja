@@ -7,7 +7,8 @@ name = "{{ distribution_name }}"
 version = "0.1.0"
 description = "{{ display_name }}"
 readme = "README.md"
-requires-python = ">={{ python_version }}"
+requires-python = ">={{ python_minimum }}"
+license-files = [".ai-python/kit/LICENSE"]
 dependencies = []
 
 {% if profile_cli %}
@@ -19,9 +20,11 @@ dependencies = []
 # Reserved by the kit. It contains verification tooling only, never application
 # dependencies, and must not be included by project-owned groups.
 ai-python-kit = [
+    "complexipy==9.0.0",
     "coverage==7.17.5",
     "deptry==0.25.1",
     "flake8==7.5.0",
+    "grimp==3.21",
     "import-linter==2.17",
     "mypy==2.4.1",
     "packaging==26.4",

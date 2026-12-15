@@ -191,3 +191,16 @@ def test_tests_are_opt_in_for_non_custom_scope(adapter: Any, tmp_path: Path, sco
     _write(tmp_path, "tests/test_mod.py", "def test_behavior() -> None:\n    assert True\n")
     failures, _ = adapter.missing_docstrings(_policy(adapter, tmp_path, scope=scope))
     assert failures == []
+
+
+def test_literal_all_selects_public_exports(adapter: Any, tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "src/pkg/mod.py",
+        '"""Module."""\n\n__all__ = ["_exported"]\n\n'
+        "def internal() -> None:\n    pass\n\n"
+        "def _exported() -> None:\n    pass\n",
+    )
+    failures, warnings = adapter.missing_docstrings(_policy(adapter, tmp_path))
+    assert failures == ["src/pkg/mod.py:8: missing function docstring for '_exported'"]
+    assert warnings == []

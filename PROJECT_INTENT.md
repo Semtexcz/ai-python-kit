@@ -30,6 +30,6 @@ composition, configured delivery infrastructure, and autonomous delivery
 workflows. AI Docs Kit owns documentation engineering. AI Context Kit owns
 context management and agent-facing routing conventions. AI Project Planner owns
 planning and planning governance. Projects may combine kits through explicit
-integration and disjoint file ownership. See the [current ownership decision](docs/m2.5-migration-plan.md).
+integration and disjoint file ownership. See the [current ownership decision](docs/architecture/m2.5-migration-plan.md).
 
-The first release has no custom CLI, rule or lint framework, audit engine, dependency or skill manager, hosted service, shared runtime framework, model evaluation or benchmarking, or advanced duplicate-code, mutation, performance, or public API compatibility infrastructure. The [MVP specification](docs/mvp.md) defines the supported workflows.
+The first release has no custom CLI, rule or lint framework, audit engine, dependency or skill manager, hosted service, shared runtime framework, model evaluation or benchmarking, or advanced duplicate-code, mutation, performance, or public API compatibility infrastructure. The [MVP specification](docs/architecture/mvp.md) defines the supported workflows.

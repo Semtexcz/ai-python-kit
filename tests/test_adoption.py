@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support import ADAPTER_PATH, assert_stage, copier_copy, run, tool_env
+from tests.support import ADAPTER_PATH, KIT_ROOT, assert_stage, copier_copy, run, tool_env
 
 
 def _git(cwd: Path, *arguments: str) -> None:
@@ -56,6 +56,14 @@ def _existing_project(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     (project / "README.md").write_text("# Legacy App\n\nExisting README.\n", encoding="utf-8")
+    (project / "LICENSE").write_text("Legacy App license notice.\n", encoding="utf-8")
+    manifest = project / "pyproject.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            'license-files = [".ai-python/kit/LICENSE"]', 'license-files = ["LICENSE"]'
+        ),
+        encoding="utf-8",
+    )
     (project / ".ai-docs").mkdir()
     (project / ".ai-docs/notes.md").write_text("Other kit namespace.\n", encoding="utf-8")
     (project / ".github").mkdir()
@@ -92,6 +100,27 @@ def test_preflight_refuses_dirty_colliding_and_symlink_targets(tmp_path: Path) -
     (project / ".ai-python").unlink()
 
 
+def test_preflight_reuses_native_configuration_conflict_inventory(tmp_path: Path) -> None:
+    project = _existing_project(tmp_path)
+    assert _preflight(project).returncode == 0
+
+    (project / "ruff.toml").write_text("line-length = 90\n", encoding="utf-8")
+    result = _preflight(project)
+    assert result.returncode == 1
+    assert "duplicate native configuration 'ruff.toml'" in result.stderr
+    assert ".ai-python/config/ruff.toml" in result.stderr
+    (project / "ruff.toml").unlink()
+
+    with (project / "pyproject.toml").open("a", encoding="utf-8") as handle:
+        handle.write("\n[tool.ruff]\nline-length = 90\n[tool.coverage.run]\nbranch = true\n")
+    result = _preflight(project)
+    assert result.returncode == 1
+    assert "duplicate [tool.ruff] in pyproject.toml" in result.stderr
+    assert ".ai-python/config/ruff.toml" in result.stderr
+    assert "duplicate [tool.coverage] in pyproject.toml" in result.stderr
+    assert ".ai-python/config/coverage.ini" in result.stderr
+
+
 @pytest.mark.e2e
 def test_adoption_preserves_source_tests_instructions_and_gate(tmp_path: Path) -> None:
     if shutil.which("gitleaks") is None:
@@ -104,6 +133,8 @@ def test_adoption_preserves_source_tests_instructions_and_gate(tmp_path: Path) -
         path.relative_to(project): path.read_bytes() for path in (project / "tests").rglob("*.py")
     }
     agents_before = (project / "AGENTS.md").read_text(encoding="utf-8")
+    manifest_before = (project / "pyproject.toml").read_bytes()
+    license_before = (project / "LICENSE").read_bytes()
 
     proposal = copier_copy(
         tmp_path / "proposal",
@@ -113,6 +144,8 @@ def test_adoption_preserves_source_tests_instructions_and_gate(tmp_path: Path) -
         package="legacy_app",
     )
     assert _preflight(project).returncode == 0
+    assert not (proposal / "LICENSE").exists()
+    assert not (proposal / "pyproject.toml").exists()
     shutil.copytree(proposal / ".ai-python", project / ".ai-python")
     shutil.copy2(
         proposal / ".copier-answers.ai-python-kit.yml",
@@ -138,6 +171,10 @@ def test_adoption_preserves_source_tests_instructions_and_gate(tmp_path: Path) -
     assert agents_before in agents_after
     assert (project / ".ai-docs/notes.md").read_text(encoding="utf-8") == ("Other kit namespace.\n")
     assert (project / ".github/workflows/custom.yml").is_file()
+    assert (project / "pyproject.toml").read_bytes() == manifest_before
+    assert (project / "LICENSE").read_bytes() == license_before
+    assert (project / ".ai-python/kit/LICENSE").read_bytes() == (KIT_ROOT / "LICENSE").read_bytes()
+    assert (project / ".ai-python/kit/THIRD_PARTY_NOTICES.md").is_file()
 
     just = Path(sys.executable).parent / "just"
     result = run(

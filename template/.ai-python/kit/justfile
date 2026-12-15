@@ -4,19 +4,83 @@ set dotenv-load := false
 default:
     @just --list
 
+[private]
+_python:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    selector="$(<.python-version)"
+    selector="${selector%$'\r'}"
+    if [[ ! "${selector}" =~ ^3\.(11|12|13|14|15)\.[0-9]+$ ]]; then
+        if [[ "${selector}" =~ ^3\.(11|12|13|14|15)$ ]]; then
+            echo "error: .python-version must pin an exact supported CPython patch (3.11-3.15), not minor-only '${selector}'; migrate it per .ai-python/kit/references/engineering-policy.md#python-compatibility-and-verification" >&2
+        else
+            echo "error: .python-version must pin an exact supported CPython patch (3.11-3.15); found '${selector}'" >&2
+        fi
+        exit 1
+    fi
+    PINNED="$(uv python find --offline "${selector}")" || {
+        echo "error: could not find exact Python ${selector} from .python-version; install it with 'uv python install ${selector}'" >&2
+        exit 1
+    }
+    ACTUAL="$("${PINNED}" -c 'import platform; print(platform.python_version())')"
+    if [[ "${ACTUAL}" != "${selector}" ]]; then
+        echo "error: resolved Python interpreter ${PINNED} reports ${ACTUAL}; .python-version requires exact patch ${selector}" >&2
+        exit 1
+    fi
+    printf '%s\n' "${PINNED}"
+
 # Validate policy and native references without project dependencies.
 validate:
     #!/usr/bin/env bash
     set -euo pipefail
-    PINNED="$(uv python find "$(cat .python-version)")"
+    PINNED="$({{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _python)"
     "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py validate
+
+# Provision the same locked environment used by the offline check.
+provision: (_sync "online")
+
+[private]
+_sync connectivity:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    export UV_PROJECT_ENVIRONMENT=.ai-python/.venv
+    if [[ {{ quote(connectivity) }} == "offline" ]]; then
+        export UV_OFFLINE=1
+    fi
+    JUST_DETAILS="$({{ quote(just_executable()) }} --version)"
+    if [[ "${JUST_DETAILS}" != "just 1.59.0" ]]; then
+        echo "error: verification requires just 1.59.0; found ${JUST_DETAILS}" >&2
+        exit 1
+    fi
+    UV_DETAILS="$(uv --version)"
+    if [[ "${UV_DETAILS}" != "uv 0.13.15" && "${UV_DETAILS}" != "uv 0.13.15 "* ]]; then
+        echo "error: verification requires uv 0.13.15; found ${UV_DETAILS}" >&2
+        exit 1
+    fi
+    PINNED="$({{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _python)"
+    export UV_PYTHON="${PINNED}"
+    adapter() { "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py "$@"; }
+
+    adapter validate
+    uv lock --check || {
+        echo "error: could not validate uv.lock; review and refresh it before verification" >&2
+        exit 1
+    }
+    SYNC_TEXT="$(adapter sync-args)"
+    mapfile -t SYNC_ARGS <<< "${SYNC_TEXT}"
+    uv sync --locked --no-default-groups "${SYNC_ARGS[@]}" || {
+        echo "error: could not sync locked dependencies; run the kit's 'provision' recipe with package-index access" >&2
+        exit 1
+    }
+    uv run --no-sync python .ai-python/kit/adapter/ai_python_policy.py verification-versions
 
 # Run the unified verification workflow. Use `check online` for live advisories.
 check mode="offline":
     #!/usr/bin/env bash
     set -Eeuo pipefail
 
-    MODE="{{ mode }}"
+    MODE={{ quote(mode) }}
     if [[ "${MODE}" != "offline" && "${MODE}" != "online" ]]; then
         echo "error: mode must be offline or online" >&2
         exit 2
@@ -34,7 +98,6 @@ check mode="offline":
     unset COVERAGE_FILE COVERAGE_RCFILE PYTHONPATH GITLEAKS_CONFIG
 
     mkdir -p .ai-python/evidence .ai-python/cache
-    PINNED="$(uv python find "$(cat .python-version)")"
     adapter() { "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py "$@"; }
     adapter_env() { uv run --no-sync python .ai-python/kit/adapter/ai_python_policy.py "$@"; }
 
@@ -48,7 +111,7 @@ check mode="offline":
         fi
     }
 
-    STAGES=(config format lint types docs architecture dependencies secrets tests)
+    STAGES=(config format lint metrics types docs architecture architecture-metrics dependencies secrets tests)
     if [[ "${MODE}" == "online" ]]; then
         STAGES+=(online)
     fi
@@ -73,11 +136,12 @@ check mode="offline":
     begin() { CURRENT="$1"; }
 
     begin config
-    adapter validate
-    uv lock --check --offline
-    SYNC_TEXT="$(adapter sync-args)"
-    load_array SYNC_ARGS "${SYNC_TEXT}"
-    uv sync --locked --offline --no-default-groups "${SYNC_ARGS[@]}"
+    if [[ "${MODE}" == "offline" ]]; then
+        export UV_OFFLINE=1
+    fi
+    PINNED="$({{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _python)"
+    export UV_PYTHON="${PINNED}"
+    {{ quote(just_executable()) }} --justfile .ai-python/kit/justfile --working-directory . _sync offline
     echo "PASS config"
 
     begin format
@@ -91,10 +155,60 @@ check mode="offline":
     echo "PASS format"
 
     begin lint
+    # The AST check owns presence and pydoclint owns structured signatures.
     uv run --no-sync ruff check \
         --config .ai-python/config/ruff.toml \
+        --extend-per-file-ignores '*.py:D1' --extend-per-file-ignores '*.py:D417' \
+        --extend-per-file-ignores '*.pyi:D1' --extend-per-file-ignores '*.pyi:D417' \
         "${SOURCE_ARGS[@]}" "${TEST_ARGS[@]}"
     echo "PASS lint"
+
+    begin metrics
+    METRIC_TEXT="$(adapter paths metrics)"
+    load_array METRIC_FILES "${METRIC_TEXT}"
+    if [[ ${#METRIC_FILES[@]} -eq 0 ]]; then
+        echo "SKIP metrics (no production Python files)"
+    else
+        RUFF_SETTINGS=.ai-python/cache/ruff-metric-settings.txt
+        # The explicit native config applies to the whole scope. Ask Ruff to
+        # resolve it once before adding any measurement-only overrides.
+        uv run --no-sync ruff check --config .ai-python/config/ruff.toml \
+            --show-settings --no-force-exclude "${METRIC_FILES[0]}" > "${RUFF_SETTINGS}"
+        RUFF_METRIC_TEXT="$(adapter metric-args "${RUFF_SETTINGS}")"
+        load_array RUFF_METRIC_ARGS "${RUFF_METRIC_TEXT}"
+        RUFF_METRIC_STATUS=0
+        uv run --no-sync ruff check \
+            --config .ai-python/config/ruff.toml \
+            --ignore-noqa --no-fix --no-fix-only \
+            --output-format json \
+            --output-file .ai-python/evidence/metrics-ruff.json \
+            "${RUFF_METRIC_ARGS[@]}" \
+            "${METRIC_FILES[@]}" || RUFF_METRIC_STATUS=$?
+        if [[ ${RUFF_METRIC_STATUS} -gt 1 ]]; then
+            echo "error: Ruff metric measurement failed with exit ${RUFF_METRIC_STATUS}" >&2
+            false
+        fi
+        uv run --no-sync complexipy \
+            --isolated \
+            --no-ignore \
+            --max-complexity-allowed 999999 \
+            --output-format json \
+            --output .ai-python/evidence/metrics-complexipy.json \
+            --cache-dir .ai-python/cache/complexipy \
+            --color no \
+            --quiet \
+            "${METRIC_FILES[@]}" >/dev/null
+        METRIC_STATUS=0
+        "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py metrics \
+            .ai-python/evidence/metrics-ruff.json \
+            .ai-python/evidence/metrics-complexipy.json "${RUFF_SETTINGS}" \
+            > .ai-python/evidence/metrics.txt || METRIC_STATUS=$?
+        cat .ai-python/evidence/metrics.txt
+        if [[ ${METRIC_STATUS} -ne 0 ]]; then
+            false
+        fi
+    fi
+    echo "PASS metrics"
 
     begin types
     PACKAGE_TEXT="$(adapter paths package)"
@@ -129,13 +243,26 @@ check mode="offline":
     fi
     echo "PASS architecture"
 
+    begin architecture-metrics
+    if [[ ${#METRIC_FILES[@]} -eq 0 ]]; then
+        echo "SKIP architecture.metrics (no production Python files)"
+    else
+        adapter_env architecture-metrics \
+            --output .ai-python/evidence/architecture.json
+    fi
+    echo "PASS architecture-metrics"
+
     begin dependencies
     adapter_env dependencies
     uv run --no-sync deptry "${SOURCE_ARGS[@]}" --no-ansi
     echo "PASS dependencies"
 
     begin secrets
-    command -v gitleaks >/dev/null 2>&1
+    GITLEAKS_DETAILS="$(gitleaks version)"
+    if [[ "${GITLEAKS_DETAILS}" != "8.30.1" ]]; then
+        echo "error: verification requires Gitleaks 8.30.1; found ${GITLEAKS_DETAILS}" >&2
+        false
+    fi
     gitleaks dir . \
         --redact=100 \
         --config .ai-python/config/gitleaks.toml \
@@ -173,6 +300,8 @@ check mode="offline":
         echo "SKIP online.vulnerabilities (offline mode; use 'check online')"
     else
         begin online
+        SYNC_TEXT="$(adapter sync-args)"
+        load_array SYNC_ARGS "${SYNC_TEXT}"
         RUNTIME_TEXT="$(adapter export-runtime-args)"
         load_array RUNTIME_ARGS "${RUNTIME_TEXT}"
         uv export --locked --no-default-groups --no-dev --no-emit-project \

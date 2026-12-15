@@ -47,6 +47,18 @@ def test_default_render_has_expected_ownership_and_seed(render) -> None:
     assert 'style = "modular"' in _policy(project)
     assert 'graph = "flat"' in _policy(project)
     assert 'format = "google"' in _policy(project)
+    policy = _policy(project)
+    assert "function_hard_lines = 100" in policy
+    assert "module_hard_lines = 600" in policy
+    assert "cognitive_complexity = 10" in policy
+    assert "nesting_depth = 3" in policy
+    assert (project / ".python-version").read_text(encoding="utf-8") == "3.15.3\n"
+    pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'requires-python = ">=3.11"' in pyproject
+    ruff = (project / ".ai-python/config/ruff.toml").read_text(encoding="utf-8")
+    assert 'target-version = "py311"' in ruff
+    mypy = (project / ".ai-python/config/mypy.ini").read_text(encoding="utf-8")
+    assert "python_version = 3.11" in mypy
     answers = (project / ".copier-answers.ai-python-kit.yml").read_text(encoding="utf-8")
     assert "_src_path:" in answers
     assert "profiles:" not in answers
@@ -200,8 +212,65 @@ def test_adopt_mode_renders_overlay_and_proposals_only(render) -> None:
         "AGENTS.md",
         "justfile",
         "pyproject.toml",
+        ".python-version",
     ):
         assert not (project / relative).exists(), relative
+
+
+@pytest.mark.parametrize(
+    ("minimum", "patch"),
+    [
+        ("3.11", "3.11.18"),
+        ("3.12", "3.12.16"),
+        ("3.13", "3.13.18"),
+        ("3.14", "3.14.11"),
+        ("3.15", "3.15.3"),
+    ],
+)
+def test_each_supported_python_series_renders_distinct_compatibility_and_patch(
+    render, minimum: str, patch: str
+) -> None:
+    project = render(
+        python_minimum=minimum,
+        python_version=patch,
+        display_name="Versioned",
+        distribution_name="versioned",
+        package="versioned",
+    )
+    assert (project / ".python-version").read_text(encoding="utf-8") == f"{patch}\n"
+    pyproject = (project / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'requires-python = ">={minimum}"' in pyproject
+    ruff = (project / ".ai-python/config/ruff.toml").read_text(encoding="utf-8")
+    target = f"py{minimum.replace('.', '')}"
+    assert f'target-version = "{target}"' in ruff
+    mypy = (project / ".ai-python/config/mypy.ini").read_text(encoding="utf-8")
+    assert f"python_version = {minimum}" in mypy
+    result = run(
+        [sys.executable, ".ai-python/kit/adapter/ai_python_policy.py", "validate"],
+        cwd=project,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    ("answers", "message"),
+    [
+        ({"python_version": "3.12"}, "python_version must be an exact supported CPython patch"),
+        ({"python_version": "3.16.0"}, "python_version must be an exact supported CPython patch"),
+        ({"python_version": "3.10.22"}, "python_version must be an exact supported CPython patch"),
+        (
+            {"python_minimum": "3.12", "python_version": "3.11.18"},
+            "python_version must be at least the declared python_minimum 3.12",
+        ),
+        ({"python_minimum": "3.10"}, "Invalid choice"),
+    ],
+)
+def test_python_version_answers_require_exact_supported_patch(
+    tmp_path: Path, answers: dict[str, str], message: str
+) -> None:
+    result = _copy_failure(tmp_path / "invalid-python", **answers)
+    assert result.returncode != 0
+    assert message in result.stdout + result.stderr
 
 
 def test_empty_profile_selection_renders_but_fails_validation(render) -> None:

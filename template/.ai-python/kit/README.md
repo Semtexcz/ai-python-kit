@@ -12,6 +12,14 @@ This directory is owned by the AI Python Kit and changes through reviewed Copier
 
 Do not edit kit-managed files for project-specific behavior. Use `.ai-python/policy.toml`, `.ai-python/config/`, `AGENTS.md`, source, tests, and CI for project-owned choices.
 
+## Licensing
+
+The [MIT license](LICENSE) applies to original AI Python Kit materials, including
+the initial Python Kit scaffold. Keep the copyright and permission notice with
+redistributed copies of those materials. See the [third-party notices](THIRD_PARTY_NOTICES.md)
+for the terms and attribution that accompany the bundled works. The consumer
+maintainer chooses the license for their own material.
+
 ## Engineering snapshot
 
 This copy is the format 1 export from

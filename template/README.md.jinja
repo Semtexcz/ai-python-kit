@@ -5,7 +5,7 @@
 ## Quickstart
 
 ```sh
-uv sync --group ai-python-kit
+just --justfile .ai-python/kit/justfile --working-directory . provision
 just check
 ```
 
@@ -34,6 +34,10 @@ uv run {{ distribution_name }} World
 - `.copier-answers.ai-python-kit.yml` records template lineage and original scaffold answers.
 
 Read `.ai-python/kit/references/engineering-policy.md` for the policy map and `.ai-python/kit/references/evidence.md` for verification evidence.
+
+The [AI Python Kit MIT notice](.ai-python/kit/LICENSE) covers the original kit
+scaffold. Keep it with redistributed copies of that scaffold and record the
+project's own licensing separately.
 
 ## Documentation
 

@@ -108,6 +108,7 @@ def _changed_source(source: Path, *, conflict: bool = False, change_snapshot: bo
             handle.write("\nDifferent fixture snapshot.\n")
     (template / f"{KIT}/new.md").write_text("New managed content.\n", encoding="utf-8")
     (template / "README.md.jinja").unlink()
+    (template / ".python-version.jinja").write_text("3.99.99\n", encoding="utf-8")
     (template / ".python-version.jinja").chmod(0o755)
     for relative in (
         "AGENTS.md.jinja",
@@ -130,7 +131,7 @@ def _lifecycle(
     verification: str = "",
     before_promote: str = "",
 ) -> subprocess.CompletedProcess[str]:
-    guide = (KIT_ROOT / "docs/lifecycle.md").read_text(encoding="utf-8")
+    guide = (KIT_ROOT / "docs/how-to/lifecycle.md").read_text(encoding="utf-8")
     steps = {
         (kind, name): body
         for kind, name, body in re.findall(
@@ -231,6 +232,7 @@ def test_tagged_update_preserves_project_owned_files(tmp_path: Path, mode: str) 
     (project / "AGENTS.md").write_text("Locally owned instructions.\n")
     (project / "tests/test_greeting.py").unlink()
     (project / ".ai-python/config/ruff.toml").write_text("# Local native configuration.\n")
+    (project / ".python-version").write_text("3.12.16\n", encoding="utf-8")
     (project / ".ai-docs").mkdir()
     (project / ".ai-docs/notes").write_text("Other kit.\n")
     (project / "uv.lock").write_text("Consumer lock.\n")
@@ -249,6 +251,7 @@ def test_tagged_update_preserves_project_owned_files(tmp_path: Path, mode: str) 
     result = _procedure(source, project, mode)
     assert result.returncode == 0, result.stdout + result.stderr
     assert _inventory(project, managed=False) == before
+    assert (project / ".python-version").read_text(encoding="utf-8") == "3.12.16\n"
     assert "Tagged update marker." in (project / EVIDENCE).read_text()
     assert (project / KIT / "new.md").read_text() == "New managed content.\n"
     assert yaml.safe_load((project / ANSWERS).read_text())["_commit"] == "v0.2.0"
@@ -261,6 +264,7 @@ def test_tagged_update_preserves_project_owned_files(tmp_path: Path, mode: str) 
     ]
     result = _rollback(source, project, mode)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert (project / ".python-version").read_text(encoding="utf-8") == "3.12.16\n"
     assert _inventory(project, managed=True) == before_update
 
 
@@ -504,11 +508,34 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     assert "engineering/requirements.md" not in old_root
     old_entries = {p.relative_to(project) for p in (project / KIT / "references").glob("*.md")}
     old_entries.update(p.relative_to(project) for p in (project / KIT / "skills").rglob("SKILL.md"))
+    # Owner-reviewed migration from the baseline minor-only selector to an exact patch
+    # and the new verified cognitive-complexity tool pin.
+    old_pyproject = (project / "pyproject.toml").read_bytes()
+    (project / ".python-version").write_text("3.15.3\n", encoding="utf-8")
+    baseline_lock = run(["uv", "lock", "--offline"], cwd=project)
+    assert baseline_lock.returncode == 0, baseline_lock.stdout + baseline_lock.stderr
+    old_lock = (project / "uv.lock").read_bytes()
+    manifest = project / "pyproject.toml"
+    manifest_text = manifest.read_text(encoding="utf-8")
+    assert '    "coverage==7.17.5",\n' in manifest_text
+    manifest.write_text(
+        manifest_text.replace(
+            '    "coverage==7.17.5",\n',
+            '    "complexipy==9.0.0",\n    "coverage==7.17.5",\n    "grimp==3.21",\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
     lock = run(["uv", "lock", "--offline"], cwd=project)
     assert lock.returncode == 0, lock.stdout + lock.stderr
-    _commit(project, "record project-owned calibration rules and lock")
+    _commit(project, "record project-owned calibration rules, metric pin and lock")
     (project / "untracked measurements").write_text("Measurements.\n", encoding="utf-8")
     baseline_inventory = _inventory(project, managed=True)
+    baseline_managed = {
+        relative: entry
+        for relative, entry in baseline_inventory.items()
+        if relative == ANSWERS or relative.startswith(f"{KIT}/")
+    }
     owned_paths = _inventory(project, managed=False)
 
     env = {
@@ -523,6 +550,8 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     }
     result = _lifecycle(project, env, verification=CHECK)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert_stage(result, "architecture", "PASS")
+    assert_stage(result, "architecture-metrics", "PASS")
     assert_stage(result, "tests", "PASS")
     assert_stage(result, "online.vulnerabilities", "SKIP")
     update = _git(project, "rev-parse", "HEAD")
@@ -563,8 +592,15 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     # Represent a separately reviewed project-owned rollback on a maintenance branch.
     _git(project, "switch", "-qc", "rollback-review")
     root.write_text(old_root, encoding="utf-8")
-    _git(project, "add", "--", "AGENTS.md")
-    _git(project, "commit", "-qm", "owner-reviewed restoration of baseline routing")
+    manifest.write_bytes(old_pyproject)
+    (project / "uv.lock").write_bytes(old_lock)
+    _git(project, "add", "--", "AGENTS.md", "pyproject.toml", "uv.lock")
+    _git(
+        project,
+        "commit",
+        "-qm",
+        "owner-reviewed restoration of baseline routing and metric pin",
+    )
     result = _lifecycle(
         project,
         env
@@ -577,7 +613,15 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
         verification=CHECK,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    assert_stage(result, "architecture", "PASS")
     assert_stage(result, "tests", "PASS")
     assert not (project / KIT / "engineering").exists()
     assert root.read_text(encoding="utf-8") == old_root
-    assert _inventory(project, managed=True) == baseline_inventory
+    assert manifest.read_bytes() == old_pyproject
+    assert (project / "uv.lock").read_bytes() == old_lock
+    restored = {
+        relative: entry
+        for relative, entry in _inventory(project, managed=True).items()
+        if relative == ANSWERS or relative.startswith(f"{KIT}/")
+    }
+    assert restored == baseline_managed

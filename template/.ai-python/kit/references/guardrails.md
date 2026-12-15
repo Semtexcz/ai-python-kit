@@ -13,6 +13,22 @@ ignores at a demonstrated boundary. Keep suppressions narrow and follow the
 Default Python tests keep [deterministic isolation](engineering-policy.md#testing)
 and reruns must never conceal flakes.
 
+Never block an implementation session waiting on remote CI with `gh run watch`,
+sleeps or repeated polling after authorized publication. Use the
+[non-blocking handoff](evidence.md#non-blocking-ci-handoff), record pending
+status truthfully, and never treat pending, missing, failed or superseded CI as
+acceptance. Preserve the canonical local/CI gates and separate release
+authorization.
+
+Never raise `[review]` thresholds, disable or bypass the metrics or
+architecture-metrics stage, add a blanket path exclusion, silently change a
+configured architecture baseline, or approve your own exception or metric
+baseline.
+Disposition every applicable `REVIEW metrics:` trigger in review evidence, and
+do not split files mechanically or fragment one responsibility to satisfy a
+number. Machine validation checks record shape, matching, dates and baseline
+caps; it cannot authenticate human approval.
+
 ## Division of evidence
 
 Use the deterministic, semantic and human approval classes in the

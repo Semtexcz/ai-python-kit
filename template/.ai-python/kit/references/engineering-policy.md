@@ -24,6 +24,16 @@ Reviewed upstream recommendations remain advisory.
 
 Do not duplicate these settings in a second file. The unified check passes native paths explicitly.
 
+## Python compatibility and verification
+
+`pyproject.toml` `[project].requires-python` declares the application compatibility floor. Supported stable CPython series are 3.11 through 3.15; new projects default to `>=3.11` compatibility and an exact `3.15.3` verification selector. The project-owned `.python-version` selects the exact CPython patch used by local verification and consumer CI. It must contain an exact supported patch such as `3.15.3`; minor-only selectors such as `3.12` are rejected. Compatibility-sensitive native tools follow the declared minimum: Ruff `target-version` (`py311` through `py315`) and mypy `python_version` match the lower bound in `requires-python`, not the `.python-version` patch. The kit recipe resolves the installed interpreter from `.python-version` and rejects a resolved interpreter whose reported patch differs.
+
+To migrate an existing minor-only selector: choose and review an exact patch for the supported series, install it with `uv python install X.Y.Z`, replace `.python-version` with that exact patch, leave `requires-python` as the application compatibility declaration unless compatibility intentionally changes, align Ruff and mypy targets with that declared minimum, refresh the lock only when compatibility declarations change, and run provision and check. Copier updates preserve the project-owned `.python-version` selector.
+
+## Ruff presence rules and D1/RUF100 migration
+
+The canonical lint invocation excludes Ruff's `D1` presence family and `D417` because the adapter AST check owns mandatory docstring presence for the policy scope and pydoclint owns structured signatures. Existing source suppressions for those presence rules, such as `# noqa: D100`, are now redundant. When RUF100 is enabled by the project-owned Ruff configuration, the canonical lint invocation reports `RUF100 [*] Unused noqa directive (non-enabled: D100)`. Do not re-enable `D1` or disable `RUF100` or the presence gate. Remove the obsolete `D1` directive in an owner-reviewed change, or approve a narrowly scoped temporary native exception with exact rule, target, owner and expiry. A missing docstring for an in-scope declaration still fails the docstring presence stage.
+
 ## Architecture
 
 Apply [ENG-ARCH-01](../engineering/requirements.md#eng-arch-01) and
@@ -32,6 +42,12 @@ Apply [ENG-ARCH-01](../engineering/requirements.md#eng-arch-01) and
 `[architecture].style` is `modular`, `layered`, `hexagonal`, or `custom`. `[architecture].reference` names the project-owned boundary document. `[architecture].graph` is `contracts` or `flat`.
 
 Use `flat` only when the package has no intended internal boundary and at most one immediate importable production child (excluding `__init__.py`). Record the reason in the reference. Any other layout uses `contracts` with at least one meaningful Import Linter contract. Keep runtime imports and configuration-based coupling consistent with the static graph.
+
+### Architecture fitness metrics
+
+The unified `architecture-metrics` stage builds the internal package graph with Grimp and writes versioned `.ai-python/evidence/architecture.json`. `[architecture.metrics].granularity` selects `module` (default) or logical `package` components; `importer -> imported` edges are distinct internal static imports, with package `__init__` and isolated nodes included, TYPE_CHECKING imports included, re-exports recorded as their static module imports, configured test roots filtered before aggregation, and external/dynamic/runtime coupling excluded or left to semantic review. Definitions: distinct fan-in/fan-out, cyclic SCCs with internal dependency evidence, instability `fan_out/(fan_in+fan_out)` undefined for isolated nodes, reflexive propagation cost `sum(reachable including self)/N²`, and dependency depth as the longest outgoing path in the SCC condensation DAG. Summary max/nearest-rank p95, top offenders and per-component drill-down are reported; no composite score or refactor prescription is produced.
+
+Graph findings, cycles and baseline deltas are advisory by default while Import Linter remains the architecture gate. `[architecture.metrics].baseline` names a project-owned comparison JSON outside generated `.ai-python/evidence` paths; compatibility requires matching format, graph scope including declared source and configured test roots, granularity and Grimp version. Deltas distinguish new debt from unchanged legacy debt. `ratchet = true` requires that baseline and fails new or worsened component fan-in, fan-out or dependency depth unless an exact approved `[[exceptions]]` record with `architecture.fan_in`, `architecture.fan_out` or `architecture.dependency_depth`, component target and `baseline` cap covers it. Recomputed values above the cap fail; visible covered findings print `EXCEPTION architecture:`. Missing or incompatible baselines never silently pass. Review every `ARCHITECTURE metrics:` summary, cycle and baseline-delta line for semantic suitability; do not game metrics or split cohesive modules mechanically.
 
 ## Dependencies
 
@@ -73,14 +89,49 @@ that guarantee. Review those boundaries and use authorized separate runs for
 external tests. Empty and all-skipped execution fail. Coverage uses native
 `branch` and `fail_under` settings.
 
-## Maintainability and security
+## Component metrics and maintainability
 
 Use [ENG-QUAL-01](../engineering/requirements.md#eng-qual-01) and
-[ENG-SEC-01](../engineering/requirements.md#eng-sec-01). Ruff owns lint and format
-thresholds. `[review].function_lines` and `module_lines` default to 60 and 400
-as review triggers. Review the actual risk behind a diagnostic or threshold. Keep a cohesive function intact when a split would only satisfy a threshold.
-Use [the Python review checklist](review-checklist.md) for security and
-compatibility checks.
+[ENG-SEC-01](../engineering/requirements.md#eng-sec-01). Ruff owns lint,
+format and selected hard complexity/argument/branch/statement/nesting rules.
+`[review]` owns two levels: review triggers and hard limits. Existing
+`function_lines` (60) and `module_lines` (400) remain review triggers; separate
+`function_hard_lines` (100) and `module_hard_lines` (600) are hard limits.
+Trigger metrics also cover cyclomatic complexity (10), cognitive complexity
+(10), arguments (5), branches (10), statements (30), and nesting depth (3).
+`cognitive_complexity_hard` and `nesting_depth_hard` are optional and have no
+mandatory default. The project policy file records effective values; the
+Python Kit `docs/policies.md` defines complete semantics.
+
+Line counts are physical lines including comments, docstrings and blank lines.
+A function span runs from decorators or `def` through its last body statement;
+nested functions count in the parent and separately. Only `[project].source`
+production files are measured; configured test roots and kit/cache/build paths
+are excluded. Generated code counts unless a scoped human-approved exception
+names the exact path or path:symbol target.
+
+The unified check reports `REVIEW metrics:` findings for triggers (exit 0) and
+fails hard limits unless an exact `[[exceptions]]` record has rule, target,
+owner, human approval, expiry and a `baseline` cap at least as high as the
+observed value. Hard-limit applicability follows effective native Ruff
+selection, including preview and selector precedence; metric measurement clears
+per-file suppressions and inline `noqa` while native lint keeps them. Covered
+violations remain visible as `EXCEPTION metrics:`.
+Metric rules are `metric.function_lines`, `metric.module_lines`,
+`metric.cognitive_complexity`, `architecture.fan_in`, `architecture.fan_out`,
+`architecture.dependency_depth`, and native `ruff.C901`, `ruff.PLR0912`,
+`ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702`. Function, cognitive and
+native Ruff exceptions use exact `path:symbol` targets; module exceptions use
+exact path targets; architecture exceptions use exact component names.
+Disposition every applicable trigger in review evidence; a green gate does not
+prove cohesion or make mechanical splitting acceptable. Keep a cohesive
+function or module intact when a split would only satisfy a threshold. Machine
+validation cannot authenticate approval; agents cannot raise thresholds,
+disable checks or approve their own exceptions. Use the
+[implementation](../skills/python-implement/SKILL.md) and
+[review](../skills/python-review/SKILL.md) workflows when changing or reviewing
+structure, and [the Python review checklist](review-checklist.md) for semantic,
+security and compatibility checks.
 
 ## Profiles
 
