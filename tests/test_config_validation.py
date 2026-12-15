@@ -268,6 +268,46 @@ baseline = 0
     return "'baseline' must be a positive integer"
 
 
+def _function_path_only_exception(project: Path) -> str:
+    with (project / ".ai-python/policy.toml").open("a", encoding="utf-8") as handle:
+        handle.write(
+            """
+[[exceptions]]
+id = "function-path-only"
+rule = "metric.function_lines"
+target = "src/example/core.py"
+reason = "Legacy function baseline."
+owner = "team"
+approved_by = "maintainer"
+approved_on = "2026-11-20"
+expires_on = "2027-11-20"
+approval_ref = "https://example.invalid/1"
+baseline = 103
+"""
+        )
+    return "rule 'metric.function_lines' requires an exact path:symbol target"
+
+
+def _module_symbol_exception(project: Path) -> str:
+    with (project / ".ai-python/policy.toml").open("a", encoding="utf-8") as handle:
+        handle.write(
+            """
+[[exceptions]]
+id = "module-symbol"
+rule = "metric.module_lines"
+target = "src/example/core.py:core"
+reason = "Legacy module baseline."
+owner = "team"
+approved_by = "maintainer"
+approved_on = "2026-11-20"
+expires_on = "2027-11-20"
+approval_ref = "https://example.invalid/1"
+baseline = 601
+"""
+        )
+    return "rule 'metric.module_lines' requires an exact path target without a symbol"
+
+
 def _architecture_exception_without_baseline(project: Path) -> str:
     with (project / ".ai-python/policy.toml").open("a", encoding="utf-8") as handle:
         handle.write(
@@ -409,6 +449,8 @@ MUTATIONS: list[tuple[Callable[[Path], str], str]] = [
     (_architecture_baseline_in_evidence, "architecture baseline in evidence"),
     (_ratchet_without_architecture_baseline, "architecture ratchet baseline"),
     (_malformed_metric_baseline, "malformed metric baseline"),
+    (_function_path_only_exception, "function path-only exception"),
+    (_module_symbol_exception, "module symbol exception"),
     (_architecture_exception_without_baseline, "architecture baseline missing"),
     (_metric_exception_without_baseline, "metric baseline missing"),
     (_non_metric_exception_with_baseline, "non-metric baseline"),

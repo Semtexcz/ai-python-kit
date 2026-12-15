@@ -120,7 +120,9 @@ violations remain visible as `EXCEPTION metrics:`.
 Metric rules are `metric.function_lines`, `metric.module_lines`,
 `metric.cognitive_complexity`, `architecture.fan_in`, `architecture.fan_out`,
 `architecture.dependency_depth`, and native `ruff.C901`, `ruff.PLR0912`,
-`ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702`.
+`ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702`. Function, cognitive and
+native Ruff exceptions use exact `path:symbol` targets; module exceptions use
+exact path targets; architecture exceptions use exact component names.
 Disposition every applicable trigger in review evidence; a green gate does not
 prove cohesion or make mechanical splitting acceptable. Keep a cohesive
 function or module intact when a split would only satisfy a threshold. Machine

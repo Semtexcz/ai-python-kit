@@ -43,6 +43,18 @@ METRIC_RULES = frozenset(
         "architecture.dependency_depth",
     }
 )
+SYMBOL_TARGET_RULES = frozenset(
+    {
+        "metric.function_lines",
+        "metric.cognitive_complexity",
+        "ruff.C901",
+        "ruff.PLR0912",
+        "ruff.PLR0913",
+        "ruff.PLR0915",
+        "ruff.PLR1702",
+    }
+)
+PATH_TARGET_RULES = frozenset({"metric.module_lines"})
 
 
 class AdapterError(Exception):
@@ -131,6 +143,28 @@ def _parse_date(value: Any, label: str, problems: list[str]) -> date | None:
         return None
 
 
+def _validate_exception_target(record: dict[str, Any], label: str, problems: list[str]) -> None:
+    rule = record.get("rule")
+    target = record.get("target")
+    if not isinstance(rule, str) or not isinstance(target, str) or not target.strip():
+        return
+    if rule in SYMBOL_TARGET_RULES:
+        path_part, separator, symbol_part = target.partition(":")
+        if (
+            separator != ":"
+            or not path_part.strip()
+            or not symbol_part.strip()
+            or ":" in symbol_part
+        ):
+            problems.append(
+                f"exception {label}: rule '{rule}' requires an exact path:symbol target"
+            )
+    elif rule in PATH_TARGET_RULES and ":" in target:
+        problems.append(
+            f"exception {label}: rule '{rule}' requires an exact path target without a symbol"
+        )
+
+
 def _validate_exception_record(
     record: dict[str, Any], label: str, policy: Policy, problems: list[str]
 ) -> None:
@@ -147,6 +181,7 @@ def _validate_exception_record(
     rule = record.get("rule")
     if isinstance(rule, str) and re.search(r"\s", rule):
         problems.append(f"exception {label}: rule must not contain whitespace")
+    _validate_exception_target(record, label, problems)
     baseline = record.get("baseline")
     if "baseline" in record and (
         not isinstance(baseline, int) or isinstance(baseline, bool) or baseline <= 0

@@ -76,12 +76,6 @@ def production_python_files(policy: Policy) -> list[Path]:
     return sorted(set(result))
 
 
-def _child_statements(node: ast.AST) -> list[ast.stmt]:
-    return [
-        child for child in ast.iter_child_nodes(node) if isinstance(child, (ast.stmt, ast.ClassDef))
-    ]
-
-
 def _collect_function_spans(
     node: ast.AST,
     prefix: str,
@@ -104,7 +98,7 @@ def _collect_function_spans(
                 physical_lines=end - start + 1,
             )
         )
-        for child in _child_statements(node):
+        for child in ast.iter_child_nodes(node):
             _collect_function_spans(child, symbol, spans, path=path)
         return
     if isinstance(node, ast.ClassDef):
@@ -112,7 +106,7 @@ def _collect_function_spans(
         for child in node.body:
             _collect_function_spans(child, symbol, spans, path=path)
         return
-    for child in _child_statements(node):
+    for child in ast.iter_child_nodes(node):
         _collect_function_spans(child, prefix, spans, path=path)
 
 

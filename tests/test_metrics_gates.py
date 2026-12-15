@@ -141,6 +141,31 @@ def _function_source(total_lines: int, name: str = "padded") -> str:
     return "\n".join(body) + "\n"
 
 
+def _function_block(total_lines: int, name: str) -> list[str]:
+    block = [f"def {name}(value: int) -> int:", '    """Return the value."""']
+    middle = total_lines - 3
+    assert middle >= 0
+    block.extend(f"    # line {index}" for index in range(middle))
+    block.append("    return value")
+    return block
+
+
+def _wrapped_function_source(total_lines: int, name: str, container: str) -> str:
+    block = _function_block(total_lines, name)
+    if container == "module":
+        lines = ['"""Synthetic module."""', "", ""]
+        lines.extend(block)
+    elif container == "except":
+        lines = ['"""Synthetic module."""', "", "try:", "    pass", "except Exception:"]
+        lines.extend(f"    {line}" if line else "" for line in block)
+    elif container == "match":
+        lines = ['"""Synthetic module."""', "", "match 1:", "    case 1:"]
+        lines.extend(f"        {line}" if line else "" for line in block)
+    else:
+        raise AssertionError(f"unknown container {container}")
+    return "\n".join(lines) + "\n"
+
+
 def _flat_ifs(count: int, name: str) -> str:
     branches = "\n".join(
         f"    if value == {index}:\n        return {index}" for index in range(count)
@@ -379,6 +404,117 @@ def test_cognitive_hard_limit_exception_baseline_and_scope(tmp_path: Path) -> No
     validation = _adapter(expired, "validate")
     assert validation.returncode == 1
     assert "expired on" in validation.stderr
+
+
+@pytest.mark.parametrize(
+    ("container", "symbol"),
+    [
+        ("module", "module_padded"),
+        ("except", "except_padded"),
+        ("match", "match_padded"),
+    ],
+)
+def test_function_line_hard_limit_covers_statement_containers(
+    tmp_path: Path, container: str, symbol: str
+) -> None:
+    project = _project(
+        tmp_path / "project",
+        _wrapped_function_source(103, symbol, container),
+    )
+    result = _metric_check(project)
+    combined = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert "error: metrics:" in result.stderr
+    assert "metric=function_lines" in combined
+    assert "observed=103" in combined
+    assert "threshold=100" in combined
+    assert f"symbol={symbol}" in combined
+    assert "rule=metric.function_lines" in combined
+
+    boundary_symbol = f"{symbol}_boundary"
+    boundary = _project(
+        tmp_path / "boundary",
+        _wrapped_function_source(100, boundary_symbol, container),
+    )
+    boundary_result = _metric_check(boundary)
+    boundary_combined = boundary_result.stdout + boundary_result.stderr
+    assert boundary_result.returncode == 0, boundary_combined
+    assert "error: metrics:" not in boundary_result.stderr
+    assert "REVIEW metrics:" in boundary_result.stdout
+    assert "observed=100" in boundary_combined
+    assert "threshold=100" not in boundary_combined
+
+
+def test_function_line_exception_requires_exact_symbol_scope_and_cap(tmp_path: Path) -> None:
+    source = _wrapped_function_source(103, "padded", "module")
+    path_only = _project(
+        tmp_path / "path-only",
+        source,
+        policy_extra=_exception(
+            rule="metric.function_lines",
+            target="src/example/core.py",
+            baseline=103,
+        ),
+    )
+    validation = _adapter(path_only, "validate")
+    assert validation.returncode == 1
+    assert "rule 'metric.function_lines' requires an exact path:symbol target" in (
+        validation.stderr
+    )
+    refused = _metric_check(path_only)
+    assert refused.returncode == 1
+    assert "exception=none" in refused.stderr
+
+    target = "src/example/core.py:padded"
+    approved = _project(
+        tmp_path / "approved",
+        source,
+        policy_extra=_exception(rule="metric.function_lines", target=target, baseline=103),
+    )
+    passed = _metric_check(approved)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert "EXCEPTION metrics:" in passed.stdout
+    assert "baseline=103" in passed.stdout
+
+    wrong_symbol = _project(
+        tmp_path / "wrong-symbol",
+        source,
+        policy_extra=_exception(
+            rule="metric.function_lines",
+            target="src/example/core.py:other",
+            baseline=103,
+        ),
+    )
+    wrong = _metric_check(wrong_symbol)
+    assert wrong.returncode == 1
+    assert "exception=none" in wrong.stderr
+
+    worsened = _project(
+        tmp_path / "worsened",
+        source,
+        policy_extra=_exception(rule="metric.function_lines", target=target, baseline=102),
+    )
+    regression = _metric_check(worsened)
+    assert regression.returncode == 1
+    assert "worsened or missing approved baseline" in regression.stderr
+    assert "exception=metric-1" in regression.stderr
+
+
+def test_module_line_exception_keeps_exact_path_target(tmp_path: Path) -> None:
+    project = _project(
+        tmp_path / "approved",
+        _module_source(601),
+        policy_extra=_exception(
+            rule="metric.module_lines",
+            target="src/example/core.py",
+            baseline=601,
+        ),
+    )
+    passed = _metric_check(project)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert "EXCEPTION metrics:" in passed.stdout
+    assert "metric=module_lines" in passed.stdout
+    assert "baseline=601" in passed.stdout
 
 
 def test_native_ruff_review_triggers_and_guard_clause_semantics(tmp_path: Path) -> None:
