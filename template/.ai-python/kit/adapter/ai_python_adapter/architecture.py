@@ -16,6 +16,7 @@ from .policy import AdapterError, Policy, repo_path, table, valid_exceptions
 
 REPORT_FORMAT = 1
 GRANULARITIES = frozenset({"module", "package"})
+GENERATED_EVIDENCE_DIR = Path(".ai-python/evidence")
 ARCHITECTURE_METRIC_KEYS = frozenset({"granularity", "baseline", "ratchet"})
 METRIC_FIELDS = ("fan_in", "fan_out", "dependency_depth")
 
@@ -58,12 +59,26 @@ def architecture_settings(policy: Policy) -> ArchitectureSettings:
     baseline = metrics.get("baseline")
     if baseline is not None and (not isinstance(baseline, str) or not baseline.strip()):
         raise AdapterError("policy: [architecture.metrics].baseline must be a non-empty path")
+    if isinstance(baseline, str):
+        baseline_path = repo_path(policy.root, baseline)
+        if baseline_path is not None and is_generated_evidence_path(policy.root, baseline_path):
+            raise AdapterError(
+                f"policy: [architecture.metrics].baseline '{baseline}' must be outside "
+                "generated evidence path '.ai-python/evidence'"
+            )
     ratchet = metrics.get("ratchet", False)
     if not isinstance(ratchet, bool):
         raise AdapterError("policy: [architecture.metrics].ratchet must be a boolean")
     if ratchet and baseline is None:
         raise AdapterError("policy: [architecture.metrics].ratchet requires baseline")
     return ArchitectureSettings(granularity=granularity, baseline=baseline, ratchet=ratchet)
+
+
+def is_generated_evidence_path(root: Path, path: Path) -> bool:
+    """Return whether a resolved path is inside the generated evidence directory."""
+    evidence_root = (root / GENERATED_EVIDENCE_DIR).resolve()
+    resolved = path.resolve()
+    return resolved == evidence_root or evidence_root in resolved.parents
 
 
 def _git_identity(root: Path) -> dict[str, Any]:
@@ -312,8 +327,15 @@ def architecture_report(
     Returns:
         Visible diagnostics and failing ratchet problems.
     """
-    report = build_architecture_report(policy)
     settings = architecture_settings(policy)
+    if output is not None and settings.baseline is not None:
+        baseline_path = repo_path(policy.root, settings.baseline)
+        output_path = output if output.is_absolute() else policy.root / output
+        if baseline_path is not None and output_path.resolve() == baseline_path:
+            raise AdapterError(
+                f"architecture: output '{output}' aliases configured baseline '{settings.baseline}'"
+            )
+    report = build_architecture_report(policy)
     lines = format_architecture_lines(report, focus)
     if output is not None:
         try:

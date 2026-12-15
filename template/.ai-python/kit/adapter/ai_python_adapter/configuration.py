@@ -8,7 +8,11 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
-from .architecture import ARCHITECTURE_METRIC_KEYS, GRANULARITIES
+from .architecture import (
+    ARCHITECTURE_METRIC_KEYS,
+    GRANULARITIES,
+    is_generated_evidence_path,
+)
 from .compatibility import validate_python_compatibility
 from .dependency_rules import RESERVED_GROUP, validate_verification_requirements
 from .docstrings import (
@@ -242,6 +246,11 @@ def _validate_architecture_metrics(
             baseline_path = repo_path(policy.root, baseline)
             if baseline_path is None or not baseline_path.is_file():
                 problems.append(f"policy: architecture.metrics.baseline '{baseline}' is not a file")
+            elif is_generated_evidence_path(policy.root, baseline_path):
+                problems.append(
+                    f"policy: architecture.metrics.baseline '{baseline}' must be outside "
+                    "generated evidence path '.ai-python/evidence'"
+                )
     ratchet = metrics.get("ratchet", False)
     if not isinstance(ratchet, bool):
         problems.append("policy: [architecture.metrics].ratchet must be a boolean")

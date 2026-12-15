@@ -157,6 +157,18 @@ def _missing_architecture_baseline(project: Path) -> str:
     return "architecture.metrics.baseline 'docs/missing-baseline.json' is not a file"
 
 
+def _architecture_baseline_in_evidence(project: Path) -> str:
+    evidence = project / ".ai-python/evidence/architecture.json"
+    evidence.parent.mkdir(parents=True, exist_ok=True)
+    evidence.write_text("{}", encoding="utf-8")
+    _replace(
+        project / ".ai-python/policy.toml",
+        'granularity = "module"',
+        'granularity = "module"\nbaseline = ".ai-python/evidence/architecture.json"',
+    )
+    return "must be outside generated evidence path '.ai-python/evidence'"
+
+
 def _ratchet_without_architecture_baseline(project: Path) -> str:
     _replace(
         project / ".ai-python/policy.toml",
@@ -394,6 +406,7 @@ MUTATIONS: list[tuple[Callable[[Path], str], str]] = [
     (_bad_architecture_granularity, "architecture granularity"),
     (_unknown_architecture_metric_key, "architecture unknown metric key"),
     (_missing_architecture_baseline, "architecture missing baseline"),
+    (_architecture_baseline_in_evidence, "architecture baseline in evidence"),
     (_ratchet_without_architecture_baseline, "architecture ratchet baseline"),
     (_malformed_metric_baseline, "malformed metric baseline"),
     (_architecture_exception_without_baseline, "architecture baseline missing"),

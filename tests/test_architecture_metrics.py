@@ -473,6 +473,48 @@ def test_incompatible_or_missing_baseline_never_silently_passes(tmp_path: Path) 
     assert "baseline file 'docs/architecture-baseline.json' does not exist" in missing.stderr
 
 
+def test_baseline_outside_generated_evidence_and_output_alias_refused(tmp_path: Path) -> None:
+    project = _project(tmp_path / "project", {"core.py": '"""Core."""\n'})
+    baseline_path = project / "docs/architecture-baseline.json"
+    generated, report = _run(project, output=baseline_path)
+    assert generated.returncode == 0, generated.stderr
+    assert report is not None
+    policy_path = project / ".ai-python/policy.toml"
+    original_policy = policy_path.read_text(encoding="utf-8")
+    policy_path.write_text(
+        original_policy
+        + _metrics_table(
+            'granularity = "module"',
+            'baseline = "docs/architecture-baseline.json"',
+            "ratchet = true",
+        ),
+        encoding="utf-8",
+    )
+    baseline_bytes = baseline_path.read_bytes()
+    aliased, _ = _run(project, output=baseline_path)
+    assert aliased.returncode == 1
+    assert "aliases configured baseline" in aliased.stderr
+    assert baseline_path.read_bytes() == baseline_bytes
+
+    evidence_path = project / ".ai-python/evidence/architecture.json"
+    evidence_path.parent.mkdir(parents=True, exist_ok=True)
+    evidence_path.write_text(json.dumps(report), encoding="utf-8")
+    evidence_bytes = evidence_path.read_bytes()
+    policy_path.write_text(
+        original_policy
+        + _metrics_table(
+            'granularity = "module"',
+            'baseline = ".ai-python/evidence/architecture.json"',
+            "ratchet = true",
+        ),
+        encoding="utf-8",
+    )
+    refused, _ = _run(project, output=tmp_path / "evidence-baseline-report.json")
+    assert refused.returncode == 1
+    assert "must be outside generated evidence path '.ai-python/evidence'" in refused.stderr
+    assert evidence_path.read_bytes() == evidence_bytes
+
+
 def test_python_kit_adapter_dogfoods_architecture_metrics(tmp_path: Path) -> None:
     project = write_full_project(
         tmp_path / "dogfood",
@@ -605,6 +647,8 @@ def test_unified_check_emits_architecture_evidence_and_ratchet_failure(
         "    return extra_value()\n",
         encoding="utf-8",
     )
+    baseline_path = project_copy / "docs/architecture-baseline.json"
+    baseline_bytes = baseline_path.read_bytes()
     result = check()
     assert result.returncode != 0
     assert_stage(result, "architecture-metrics", "FAIL")
@@ -612,3 +656,11 @@ def test_unified_check_emits_architecture_evidence_and_ratchet_failure(
     assert "rule=architecture.fan_out" in result.stderr
     assert "rule=architecture.fan_in" in result.stderr
     assert any(line == "NOT EXECUTED dependencies" for line in stage_lines(result))
+    assert baseline_path.read_bytes() == baseline_bytes
+
+    repeated = check()
+    assert repeated.returncode != 0
+    assert_stage(repeated, "architecture-metrics", "FAIL")
+    assert "rule=architecture.fan_out" in repeated.stderr
+    assert "rule=architecture.fan_in" in repeated.stderr
+    assert baseline_path.read_bytes() == baseline_bytes
