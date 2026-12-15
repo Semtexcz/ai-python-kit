@@ -115,9 +115,11 @@ Disposition every applicable trigger in review evidence; a green gate does not
 prove cohesion or make mechanical splitting acceptable. Keep a cohesive
 function or module intact when a split would only satisfy a threshold. Machine
 validation cannot authenticate approval; agents cannot raise thresholds,
-disable checks or approve their own exceptions. Use
-[the Python review checklist](review-checklist.md) for security and
-compatibility checks.
+disable checks or approve their own exceptions. Use the
+[implementation](../skills/python-implement/SKILL.md) and
+[review](../skills/python-review/SKILL.md) workflows when changing or reviewing
+structure, and [the Python review checklist](review-checklist.md) for semantic,
+security and compatibility checks.
 
 ## Profiles
 

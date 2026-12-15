@@ -92,6 +92,7 @@ Record a narrow baseline instead of weakening the whole gate:
 - Add `[[exceptions]]` records with the original finding, owner, tracking reference, current threshold or scope, expiry, and human approval. See [exceptions](#exceptions).
 - Component-metric exceptions must name an exact metric rule and `path` or `path:symbol` target and include a positive integer `baseline` equal to the approved observed maximum. New files or symbols have no matching exception; growing beyond the baseline fails even while the exception is valid. The adapter validates shape, matching, dates and the cap; human approval remains a separate authenticity check.
 - Put native suppressions in the native config or the exact source line and point the record at them. Never add a blanket directory exclusion or disable the metrics stage.
+- Disposition every `REVIEW metrics:` trigger and record the semantic architecture assessment; never clear a trigger by mechanically splitting cohesive code.
 - Keep active gates for unaffected code.
 - If a gate has no stable baseline, leave its full enforcement pending and mark the affected acceptance criteria unsatisfied. Do not report adoption complete.
 
@@ -292,11 +293,12 @@ cannot establish that identity.
 
 Run `just --justfile .ai-python/kit/justfile --working-directory . check` in
 staging with the prepared tools and cache. Resolve disagreements and rerun
-review and verification before approval. An incompatible schema, stale
-policy/gate combination, unexpected changes or failed verification stops the
-operation. Record the tree ID and verification outcomes. The consumer owner
-approves that exact tree and supplies the recorded ID as `APPROVED_TREE`. A
-passing check is evidence for that decision.
+review and verification before approval; include reasoned dispositions for
+applicable component-metric `REVIEW metrics:` triggers in the review evidence.
+An incompatible schema, stale policy/gate combination, unexpected changes or
+failed verification stops the operation. Record the tree ID and verification
+outcomes. The consumer owner approves that exact tree and supplies the recorded
+ID as `APPROVED_TREE`. A passing check is evidence for that decision.
 
 ### Commit and promote after approval
 

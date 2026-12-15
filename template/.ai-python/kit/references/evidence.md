@@ -17,7 +17,8 @@ A missing required stage is **not executed**.
 - Command and mode, for example `just --justfile .ai-python/kit/justfile --working-directory . check`.
 - One outcome and exit code per stage: config, format, lint, metrics, types, docs, architecture, dependencies, secrets, tests, online.
 - Test counts and coverage summary.
-- Applicable exception IDs.
+- Every applicable component-metric `REVIEW metrics:` trigger with a reasoned disposition, or why the check was unavailable.
+- Applicable exception IDs, exact scope and metric baselines.
 - Remaining findings and unexecuted checks.
 
 ## Example

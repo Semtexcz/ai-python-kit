@@ -1,6 +1,6 @@
 ---
 name: python-verify
-description: Run the unified Python verification workflow and report truthful per-stage outcomes. Use when asked to verify a revision, reproduce a CI failure, confirm a change locally, or determine whether checks are passed, skipped, failed, or not executed.
+description: Run the unified Python verification workflow and report truthful per-stage outcomes, including component metric triggers and exceptions. Use when asked to verify a revision, reproduce a CI failure, confirm a change locally, or determine whether checks are passed, skipped, failed, or not executed.
 ---
 
 # Python verification
@@ -29,11 +29,13 @@ just --justfile .ai-python/kit/justfile --working-directory . validate
 
 ## Outcomes
 
-Apply [ENG-EVID-01](../../engineering/requirements.md#eng-evid-01). Use the actual stage exit code and report a missing required stage as not executed. The recipe returns nonzero on required failure. Do not bypass a missing executable, stale lock, missing plugin, or unavailable provider by editing the recipe.
+Apply [ENG-EVID-01](../../engineering/requirements.md#eng-evid-01). Use the actual stage exit code and report a missing required stage as not executed. The recipe returns nonzero on required failure. Do not bypass a missing executable, stale lock, missing plugin, unavailable provider or unavailable metrics tool by editing the recipe or thresholds.
+
+The `metrics` stage reports `REVIEW metrics:` triggers with exit zero and `EXCEPTION metrics:` hard-limit findings covered by an exact approved baseline. Passing the stage is deterministic evidence only; record the trigger lines for review disposition and do not claim semantic architecture acceptance from a green gate.
 
 ## Report
 
-Record the revision and dirty status, command and mode, tool versions, each stage and exit code, tests and coverage, exception IDs, and remaining gaps. Use the [evidence format](../../references/evidence.md).
+Record the revision and dirty status, command and mode, tool versions, each stage and exit code, tests and coverage, review-trigger dispositions, exception IDs and baselines, and remaining gaps. Use the [evidence format](../../references/evidence.md). A missing disposition is not full acceptance.
 
 Keep online results separate from deterministic offline claims. An online audit describes the provider and time of that run. Offline mode reports online as skipped, not passed.
 
@@ -41,4 +43,4 @@ Keep online results separate from deterministic offline claims. An online audit 
 
 Positive: `check` stops at `types` with exit 1, reports later stages as not executed, and preserves the mypy diagnostic.
 
-Negative: running only Ruff and declaring "verification passed", or describing an unavailable advisory service as "no vulnerabilities found".
+Negative: running only Ruff and declaring "verification passed", describing an unavailable advisory service as "no vulnerabilities found", or treating a green `metrics` stage with unaddressed `REVIEW metrics:` lines as architecture acceptance.

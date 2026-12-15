@@ -19,6 +19,10 @@ Verification:
 PASS config / format / lint / metrics / types / docs / architecture / dependencies / secrets / tests
 SKIP online.vulnerabilities (offline mode)
 Coverage: line 100.00%, branch 100.00%
+Metric dispositions:
+- REVIEW metrics pkg/core.py: function_lines 64 > 60: cohesive validation
+  with normal, boundary and error messages; a split would separate one
+  precondition from its error contract. Retained.
 Exit: 0
 Remaining: none.
 ```
@@ -39,6 +43,8 @@ Findings:
 Verified:
 - The blank-name regression fails on the parent revision and passes here.
 - Architecture and dependency stages passed on the recorded revision.
+- Component metrics: no size/complexity trigger applies to pkg/core.py;
+  pkg/cli.py remains one cohesive boundary wrapper. No exception claimed.
 
 Disposition: changes requested. No exception is claimed.
 ```
@@ -86,3 +92,27 @@ review of test oracles and docstring meaning remains pending.
 ## Negative cases
 
 A negative report is still evidence. Show the passing baseline, the single introduced violation, the failing stage and diagnostic, and the restored baseline. Never report a negative case as passed because a prerequisite failed for another reason.
+
+## Component metric review scenarios
+
+These synthetic consumer shapes show why deterministic thresholds and semantic
+review are complementary. They contain no private project code or data.
+
+- **Observed growth pattern (~1,687-line module, 400 trigger/600 hard).** The
+  `metrics` stage fails with `metric=module_lines observed=1687 threshold=600`.
+  Review does not stop at "split the file": identify the accumulating
+  responsibilities, repeated defect sites and state transitions, compare
+  simplification and cohesive decomposition with at least one alternative, and
+  record why the chosen design is proportionate. Do not add abstractions or
+  split by line count merely to clear the gate.
+- **Positive control — justified cohesive component.** A 486-line parser with
+  one public surface and one bounded responsibility exceeds the 400-line review
+  trigger but stays below the 600-line hard limit: the gate reports
+  `REVIEW metrics`, exits zero, and review records a reasoned disposition to
+  keep it cohesive. No exception is required for a trigger below the hard limit.
+- **Negative control — mechanically split, tightly coupled modules.** Two
+  250-line modules created by splitting one stateful pipeline pass line
+  thresholds, yet both import the same private mutable state and must change in
+  lock-step. The green deterministic gate is not architecture acceptance:
+  review reports the coupling/fragmentation as a design finding and prefers a
+  cohesive boundary or a smaller shared behavior over the mechanical split.
