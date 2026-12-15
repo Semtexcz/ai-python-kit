@@ -2,34 +2,15 @@
 
 from __future__ import annotations
 
-import contextlib
 import math
 import sys
 from collections import deque
 from pathlib import Path
 from typing import Any
 
-from .policy import AdapterError, Policy, repo_path, table
+from .policy import AdapterError, Policy, package_source_path, repo_path, table
 
 REVIEW_TOP_LIMIT = 5
-
-
-def _graph_roots(policy: Policy, package: str) -> list[str]:
-    project = table(policy.data, "project")
-    sources = project.get("source", [])
-    if not isinstance(sources, list):
-        return []
-    top_level = package.split(".")[0]
-    roots: list[str] = []
-    for source in sources:
-        if not isinstance(source, str):
-            continue
-        base = repo_path(policy.root, source)
-        if base is None:
-            continue
-        if (base / top_level).is_dir() or (base / f"{top_level}.py").is_file():
-            roots.append(str(base))
-    return roots
 
 
 def _test_roots(policy: Policy) -> list[Path]:
@@ -47,43 +28,25 @@ def _test_roots(policy: Policy) -> list[Path]:
     return sorted(set(roots))
 
 
-def _module_path(roots: list[str], module: str) -> Path | None:
-    relative = Path(*module.split("."))
-    for root in roots:
-        base = Path(root) / relative
-        for candidate in (
-            base.with_suffix(".py"),
-            base / "__init__.py",
-            base,
-        ):
-            if candidate.exists():
-                return candidate.resolve()
-    return None
+def _module_path(package_root: Path, package: str, module: str) -> Path:
+    base = package_root.joinpath(*module.split(".")[len(package.split(".")) :])
+    for candidate in (base / "__init__.py", base.with_suffix(".py"), base):
+        if candidate.exists() and candidate.resolve().is_relative_to(package_root.resolve()):
+            return candidate.resolve()
+    raise AdapterError(f"architecture: graph module '{module}' is unresolved under {package_root}")
 
 
-def _excluded_module(module: str, roots: list[str], test_roots: list[Path]) -> bool:
-    path = _module_path(roots, module)
-    if path is None:
-        return False
-    return any(path == root or root in path.parents for root in test_roots)
-
-
-def _build_graph(policy: Policy, package: str) -> Any:
-    top_level = package.split(".")[0]
-    inserted: list[str] = []
-    for root in _graph_roots(policy, package):
-        if root not in sys.path:
-            sys.path.insert(0, root)
-            inserted.append(root)
+def _build_graph(package: str, import_root: Path) -> Any:
     try:
         import grimp
     except ImportError as exc:
         raise AdapterError(
             "architecture: the pinned grimp verification dependency is not installed"
         ) from exc
+    sys.path.insert(0, str(import_root))
     try:
         return grimp.build_graph(
-            top_level,
+            package.split(".")[0],
             include_external_packages=False,
             exclude_type_checking_imports=False,
             cache_dir=None,
@@ -93,9 +56,7 @@ def _build_graph(policy: Policy, package: str) -> Any:
             f"architecture: cannot build import graph for package '{package}': {exc}"
         ) from exc
     finally:
-        for root in inserted:
-            with contextlib.suppress(ValueError):
-                sys.path.remove(root)
+        sys.path.pop(0)
 
 
 def _component_name(module: str, package: str, granularity: str) -> str:
@@ -108,15 +69,25 @@ def _component_name(module: str, package: str, granularity: str) -> str:
 def _internal_graph(
     policy: Policy, package: str, granularity: str
 ) -> tuple[list[str], list[tuple[str, str]], dict[str, str]]:
-    roots = _graph_roots(policy, package)
+    sources = table(policy.data, "project").get("source", [])
+    if not isinstance(sources, list) or not all(isinstance(item, str) for item in sources):
+        raise AdapterError("architecture: [project].source must be an array of strings")
+    package_root = package_source_path(policy.root, sources, package)
+    import_root = package_root.parents[package.count(".")]
+    graph = _build_graph(package, import_root)
     test_roots = _test_roots(policy)
-    graph = _build_graph(policy, package)
-    modules = sorted(
-        module
-        for module in graph.modules
-        if (module == package or module.startswith(f"{package}."))
-        and not _excluded_module(module, roots, test_roots)
+    scoped = sorted(
+        module for module in graph.modules if module == package or module.startswith(f"{package}.")
     )
+    if not scoped:
+        raise AdapterError(
+            f"architecture: import graph did not resolve production package '{package}'"
+        )
+    modules = []
+    for module in scoped:
+        path = _module_path(package_root, package, module)
+        if not any(path.is_relative_to(root) for root in test_roots):
+            modules.append(module)
     mapping = {module: _component_name(module, package, granularity) for module in modules}
     components = sorted(set(mapping.values()))
     edges: set[tuple[str, str]] = set()

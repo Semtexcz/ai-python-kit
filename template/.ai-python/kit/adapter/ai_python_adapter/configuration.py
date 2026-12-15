@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import configparser
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,16 @@ from .docstrings import (
     validate_native_docstrings,
 )
 from .metric_policy import REVIEW_DEFAULTS, REVIEW_KEYS
-from .policy import CONFIG_DIR, Policy, read_toml, repo_path, table, validate_exceptions
+from .policy import (
+    CONFIG_DIR,
+    AdapterError,
+    Policy,
+    package_source_path,
+    read_toml,
+    repo_path,
+    table,
+    validate_exceptions,
+)
 
 PROFILES = frozenset(
     {
@@ -190,25 +199,6 @@ def _known_config_conflicts(root: Path, problems: list[str]) -> None:
                 )
 
 
-def _package_root(
-    root: Path, source_paths: Sequence[str], package: str, problems: list[str]
-) -> Path | None:
-    package_rel = Path(*package.split("."))
-    candidates: list[Path] = []
-    for source in source_paths:
-        base = root / source
-        nested = base / package_rel
-        if nested.is_dir():
-            candidates.append(nested)
-        elif base.is_dir() and base.name == package.split(".")[0]:
-            candidates.append(base)
-    unique = sorted({path.resolve() for path in candidates})
-    if len(unique) > 1:
-        problems.append(f"policy: package '{package}' is ambiguous across source roots")
-        return None
-    return unique[0] if unique else None
-
-
 def _immediate_children(package_root: Path) -> list[str]:
     children: list[str] = []
     for child in sorted(package_root.iterdir()):
@@ -262,7 +252,7 @@ def _validate_architecture(
     root: Path,
     policy: Policy,
     project: dict[str, Any],
-    source_paths: Sequence[str],
+    package_root: Path | None,
     problems: list[str],
 ) -> None:
     architecture = _require_table(policy.data, "architecture", problems)
@@ -301,19 +291,19 @@ def _validate_architecture(
         problems.append(f"{importlinter}: contract mode requires at least one contract")
     if architecture.get("style") == "custom" and graph != "contracts":
         problems.append('policy: custom architecture requires graph = "contracts"')
-    if graph == "flat":
-        package_root = _package_root(root, source_paths, str(package), problems)
-        if package_root is not None:
-            children = _immediate_children(package_root)
-            if len(children) > 1:
-                problems.append(
-                    "policy: flat graph is invalid because the package has "
-                    f"{len(children)} immediate importable children ({', '.join(children)}); "
-                    'add contracts and set graph = "contracts"',
-                )
+    if graph == "flat" and package_root is not None:
+        children = _immediate_children(package_root)
+        if len(children) > 1:
+            problems.append(
+                "policy: flat graph is invalid because the package has "
+                f"{len(children)} immediate importable children ({', '.join(children)}); "
+                'add contracts and set graph = "contracts"',
+            )
 
 
-def _validate_project(root: Path, policy: Policy, problems: list[str]) -> dict[str, Any]:
+def _validate_project(
+    root: Path, policy: Policy, problems: list[str]
+) -> tuple[dict[str, Any], Path | None]:
     project = _require_table(policy.data, "project", problems)
     _require_keys(
         project,
@@ -331,24 +321,24 @@ def _validate_project(root: Path, policy: Policy, problems: list[str]) -> dict[s
         resolved = repo_path(root, value)
         if resolved is None or not resolved.exists():
             problems.append(f"policy: path '{value}' is not a real repository path")
+    package_root = None
     if package and source_paths:
-        package_root = _package_root(root, source_paths, package, problems)
-        if package_root is None:
-            problems.append(
-                f"policy: package '{package}' was not found under {source_paths}",
-            )
+        try:
+            package_root = package_source_path(root, source_paths, package)
+        except AdapterError as exc:
+            problems.append(str(exc))
 
     pyproject_path = root / "pyproject.toml"
     if not pyproject_path.is_file():
         problems.append("policy: missing project pyproject.toml for dependency checks")
-        return project
+        return project, package_root
     pyproject = read_toml(pyproject_path)
     project_table = table(pyproject, "project")
     groups = table(pyproject, "dependency-groups")
     extras = table(project_table, "optional-dependencies")
     _validate_verify_targets(project, groups, extras, problems)
     validate_verification_requirements(pyproject, problems)
-    return project
+    return project, package_root
 
 
 def _validate_verify_targets(
@@ -522,14 +512,8 @@ def validate_policy(policy: Policy) -> list[str]:
     """
     problems: list[str] = []
     _validate_policy_header(policy.data, problems)
-    project = _validate_project(policy.root, policy, problems)
-    source_paths = project.get("source")
-    resolved_sources = (
-        [source for source in source_paths if isinstance(source, str)]
-        if isinstance(source_paths, list)
-        else []
-    )
-    _validate_architecture(policy.root, policy, project, resolved_sources, problems)
+    project, package_root = _validate_project(policy.root, policy, problems)
+    _validate_architecture(policy.root, policy, project, package_root, problems)
     _validate_engineering_tables(policy, problems)
     validate_exceptions(policy, problems)
     _known_config_conflicts(policy.root, problems)

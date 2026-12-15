@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -130,6 +131,33 @@ def repo_path(root: Path, value: str) -> Path | None:
     except ValueError:
         return None
     return candidate
+
+
+def package_source_path(root: Path, sources: Sequence[str], package: str) -> Path:
+    """Resolve the configured package from enclosing or package-directory roots."""
+    parts = tuple(package.split("."))
+    if not all(part.isidentifier() for part in parts):
+        raise AdapterError(f"policy: invalid package name '{package}'")
+
+    candidates: dict[Path, Path] = {}
+    for source in sources:
+        if repo_path(root, source) is None:
+            continue
+        base = root / source
+        paths = [base.joinpath(*parts)]
+        for size in range(1, len(parts) + 1):
+            if base.parts[-size:] == parts[:size]:
+                paths.append(base.joinpath(*parts[size:]))
+        for path in paths:
+            resolved = path.resolve()
+            if resolved.is_relative_to(root.resolve()) and path.is_dir():
+                # Keep the importable directory name even when it is a symlink.
+                candidates.setdefault(resolved, path)
+    if len(candidates) > 1:
+        raise AdapterError(f"policy: package '{package}' is ambiguous across source roots")
+    if not candidates:
+        raise AdapterError(f"policy: package '{package}' was not found under {sources}")
+    return next(iter(candidates.values()))
 
 
 def _parse_date(value: Any, label: str, problems: list[str]) -> date | None:

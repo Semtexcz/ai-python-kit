@@ -777,3 +777,79 @@ def test_unified_check_emits_architecture_evidence_and_ratchet_failure(
     assert "rule=architecture.fan_out" in repeated.stderr
     assert "rule=architecture.fan_in" in repeated.stderr
     assert baseline_path.read_bytes() == baseline_bytes
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("source", ["src", "src/example"])
+def test_rendered_graph_excludes_nested_tests_and_binds_source_scope(
+    check: Any, project_copy: Path, source: str
+) -> None:
+    package = project_copy / "src/example"
+    test_root = package / "test_area"
+    test_root.mkdir()
+    (test_root / "__init__.py").write_text('"""Nested tests."""\n', encoding="utf-8")
+    (test_root / "test_values.py").write_text('"""Test data."""\n\nVALUE = 2\n', encoding="utf-8")
+    (package / "helper.py").write_text('"""Production helper."""\n\nVALUE = 1\n', encoding="utf-8")
+    (package / "graph_probe.py").write_text(
+        '"""Known graph edges."""\n\n'
+        "from example.helper import VALUE\n"
+        "from example.test_area.test_values import VALUE as TEST_VALUE\n\n"
+        "TOTAL = VALUE + TEST_VALUE\n",
+        encoding="utf-8",
+    )
+    (project_copy / "tests/test_graph_probe.py").write_text(
+        '"""Exercise the graph fixture under the canonical coverage gate."""\n\n'
+        "from example.graph_probe import TOTAL\n\n\n"
+        "def test_graph_fixture_value() -> None:\n"
+        "    assert TOTAL == 3\n",
+        encoding="utf-8",
+    )
+    policy = project_copy / ".ai-python/policy.toml"
+    original = policy.read_text(encoding="utf-8")
+    selected = (
+        original.replace('source = ["src"]', f'source = ["{source}"]', 1)
+        .replace('tests = ["tests"]', 'tests = ["tests", "src/example/test_area"]', 1)
+        .replace('graph = "flat"', 'graph = "contracts"', 1)
+    )
+    policy.write_text(selected, encoding="utf-8")
+
+    evidence = project_copy / ".ai-python/evidence/architecture.json"
+    result = check()
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = json.loads(evidence.read_text(encoding="utf-8"))
+    assert report["scope"]["source"] == [source]
+    assert report["scope"]["exclusions"]["configured_test_roots"] == [
+        "tests",
+        "src/example/test_area",
+    ]
+    components = _components(report)
+    assert sorted(components) == [
+        "example",
+        "example.core",
+        "example.graph_probe",
+        "example.helper",
+    ]
+    assert components["example.graph_probe"]["imports"] == ["example.helper"]
+    assert components["example.graph_probe"]["fan_out"] == 1
+    assert components["example.helper"]["fan_in"] == 1
+    assert report["metrics"]["summary"]["propagation_cost"] == {
+        "reflexive_pairs": 6,
+        "nodes": 4,
+        "value": 6 / 16,
+    }
+
+    (project_copy / "docs/architecture-baseline.json").write_bytes(evidence.read_bytes())
+    policy.write_text(
+        selected.replace(
+            '[architecture.metrics]\ngranularity = "module"',
+            '[architecture.metrics]\ngranularity = "module"\n'
+            'baseline = "docs/architecture-baseline.json"\nratchet = true',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    compatible = check()
+    assert compatible.returncode == 0, compatible.stdout + compatible.stderr
+    current = json.loads(evidence.read_text(encoding="utf-8"))
+    assert current["baseline"]["compatible"] is True
+    assert current["baseline"]["changes"]["regressions"] == []
