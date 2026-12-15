@@ -169,12 +169,17 @@ check mode="offline":
     if [[ ${#METRIC_FILES[@]} -eq 0 ]]; then
         echo "SKIP metrics (no production Python files)"
     else
-        RUFF_METRIC_TEXT="$(adapter metric-args)"
+        RUFF_SETTINGS=.ai-python/cache/ruff-metric-settings.txt
+        # The explicit native config applies to the whole scope. Ask Ruff to
+        # resolve it once before adding any measurement-only overrides.
+        uv run --no-sync ruff check --config .ai-python/config/ruff.toml \
+            --show-settings --no-force-exclude "${METRIC_FILES[0]}" > "${RUFF_SETTINGS}"
+        RUFF_METRIC_TEXT="$(adapter metric-args "${RUFF_SETTINGS}")"
         load_array RUFF_METRIC_ARGS "${RUFF_METRIC_TEXT}"
         RUFF_METRIC_STATUS=0
         uv run --no-sync ruff check \
             --config .ai-python/config/ruff.toml \
-            --ignore-noqa \
+            --ignore-noqa --no-fix --no-fix-only \
             --output-format json \
             --output-file .ai-python/evidence/metrics-ruff.json \
             "${RUFF_METRIC_ARGS[@]}" \
@@ -196,7 +201,7 @@ check mode="offline":
         METRIC_STATUS=0
         "${PINNED}" .ai-python/kit/adapter/ai_python_policy.py metrics \
             .ai-python/evidence/metrics-ruff.json \
-            .ai-python/evidence/metrics-complexipy.json \
+            .ai-python/evidence/metrics-complexipy.json "${RUFF_SETTINGS}" \
             > .ai-python/evidence/metrics.txt || METRIC_STATUS=$?
         cat .ai-python/evidence/metrics.txt
         if [[ ${METRIC_STATUS} -ne 0 ]]; then

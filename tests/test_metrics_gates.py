@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ from tests.support import (
     ADAPTER_PATH,
     DEFAULT_PYPROJECT,
     KIT_ROOT,
+    assert_stage,
     base_policy,
     run,
     tool_env,
@@ -52,9 +54,6 @@ def _adapter(project: Path, *arguments: str) -> Any:
 
 
 def _metric_check(project: Path) -> Any:
-    args_result = _adapter(project, "metric-args")
-    assert args_result.returncode == 0, args_result.stderr
-    metric_args = args_result.stdout.splitlines()
     paths_result = _adapter(project, "paths", "metrics")
     assert paths_result.returncode == 0, paths_result.stderr
     files = paths_result.stdout.splitlines()
@@ -62,6 +61,17 @@ def _metric_check(project: Path) -> Any:
     cache = project / ".ai-python/cache/complexipy"
     evidence.mkdir(parents=True, exist_ok=True)
     cache.mkdir(parents=True, exist_ok=True)
+    settings = run(
+        [RUFF, "check", "--config", ".ai-python/config/ruff.toml", "--show-settings", files[0]],
+        cwd=project,
+        env=tool_env(),
+    )
+    assert settings.returncode == 0, settings.stderr
+    settings_path = cache.parent / "ruff-metric-settings.txt"
+    settings_path.write_text(settings.stdout, encoding="utf-8")
+    args_result = _adapter(project, "metric-args", str(settings_path))
+    assert args_result.returncode == 0, args_result.stderr
+    metric_args = args_result.stdout.splitlines()
     ruff_report = evidence / "metrics-ruff.json"
     complexipy_report = evidence / "metrics-complexipy.json"
     ruff = run(
@@ -109,6 +119,7 @@ def _metric_check(project: Path) -> Any:
         "metrics",
         str(ruff_report),
         str(complexipy_report),
+        str(settings_path),
     )
 
 
@@ -749,6 +760,125 @@ def test_nesting_hard_limit_follows_effective_ruff_preview_selection(tmp_path: P
     assert "observed=6" in enabled_combined
     assert "threshold=5" in enabled_combined
     assert "rule=ruff.PLR1702" in enabled_combined
+
+
+@pytest.mark.parametrize(("selector", "hard"), [("ALL", False), ("PLR1702", True)])
+def test_nesting_explicit_preview_rules_follow_native_selection(
+    tmp_path: Path, selector: str, hard: bool
+) -> None:
+    project = _project(
+        tmp_path / "project",
+        _nested_ifs(6, "deep_six"),
+        ruff='target-version = "py312"\n[lint]\npreview = true\n'
+        f'explicit-preview-rules = true\nselect = ["{selector}"]\n',
+    )
+    native = _native_ruff(project)
+    assert any(item["code"] == "PLR1702" for item in json.loads(native.stdout)) is hard
+    assert native.returncode in (0, 1), native.stderr
+
+    result = _metric_check(project)
+    assert result.returncode == int(hard), result.stdout + result.stderr
+    if hard:
+        assert "threshold=5" in result.stderr
+    else:
+        assert "REVIEW metrics:" in result.stdout
+        assert "rule=ruff.PLR1702" in result.stdout
+
+
+def _native_ruff(project: Path) -> Any:
+    return run(
+        [
+            RUFF,
+            "check",
+            "--config",
+            ".ai-python/config/ruff.toml",
+            "--output-format",
+            "json",
+            "src/example/core.py",
+        ],
+        cwd=project,
+        env=tool_env(),
+    )
+
+
+def test_native_ruff_inheritance_sets_selection_and_limit(tmp_path: Path) -> None:
+    project = _project(
+        tmp_path / "project",
+        _nested_ifs(6, "deep_six"),
+        ruff='extend = "base.toml"\n',
+    )
+    (project / ".ai-python/config/base.toml").write_text(
+        'target-version = "py312"\n[lint]\npreview = true\n'
+        'explicit-preview-rules = true\nselect = ["PLR1702"]\n'
+        "[lint.pylint]\nmax-nested-blocks = 4\n",
+        encoding="utf-8",
+    )
+    native = _native_ruff(project)
+    assert native.returncode == 1, native.stdout + native.stderr
+    assert [(item["code"], item["message"]) for item in json.loads(native.stdout)] == [
+        ("PLR1702", "Too many nested blocks (6 > 4)")
+    ]
+
+    result = _metric_check(project)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "rule=ruff.PLR1702" in result.stderr
+    assert "threshold=4" in result.stderr
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize(("selector", "hard"), [("PLR17", False), ("PLR1702", True)])
+def test_rendered_metrics_use_inherited_ruff_settings(
+    check: Any, project_copy: Path, selector: str, hard: bool
+) -> None:
+    config = project_copy / ".ai-python/config/ruff.toml"
+    original = config.read_text(encoding="utf-8")
+    (config.parent / "ruff-base.toml").write_text(
+        original.replace(
+            "[lint]\n",
+            "[lint]\npreview = true\nexplicit-preview-rules = true\n"
+            f'extend-select = ["{selector}"]\n',
+            1,
+        )
+        .replace("[lint.pylint]\n", "[lint.pylint]\nmax-nested-blocks = 4\n")
+        .replace(
+            "[lint.per-file-ignores]\n",
+            '[lint.per-file-ignores]\n"src/example/probe.py" = ["PLR1702", "SIM102"]\n',
+        ),
+        encoding="utf-8",
+    )
+    target_version = next(
+        line for line in original.splitlines() if line.startswith("target-version")
+    )
+    config.write_text(f'extend = "ruff-base.toml"\n{target_version}\n', encoding="utf-8")
+    (project_copy / "src/example/probe.py").write_text(
+        _nested_ifs(6, "_deep_six"), encoding="utf-8"
+    )
+    (project_copy / "tests/test_probe.py").write_text(
+        '"""Exercise both outcomes and every branch in the graph fixture."""\n\n'
+        "from example.probe import _deep_six\n\n\n"
+        "def test_all_nesting_levels() -> None:\n"
+        "    for value in range(6):\n"
+        "        assert _deep_six(value) == 0\n"
+        "    assert _deep_six(6) == 6\n",
+        encoding="utf-8",
+    )
+    policy = project_copy / ".ai-python/policy.toml"
+    policy.write_text(
+        policy.read_text(encoding="utf-8").replace('graph = "flat"', 'graph = "contracts"', 1),
+        encoding="utf-8",
+    )
+
+    result = check()
+    assert_stage(result, "lint", "PASS")
+    assert result.returncode == int(hard), result.stdout + result.stderr
+    if hard:
+        assert_stage(result, "metrics", "FAIL")
+        assert "rule=ruff.PLR1702" in result.stderr + result.stdout
+        assert "threshold=4" in result.stderr + result.stdout
+    else:
+        assert_stage(result, "metrics", "PASS")
+        assert "REVIEW metrics:" in result.stdout
+        assert "rule=ruff.PLR1702" in result.stdout
 
 
 def test_python_kit_adapter_dogfoods_component_metrics(tmp_path: Path) -> None:

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
-from .policy import CONFIG_DIR, AdapterError, Policy, read_toml, table
+from .policy import AdapterError, Policy, table
 
 REVIEW_DEFAULTS = {
     "function_lines": 60,
@@ -22,7 +24,7 @@ REVIEW_DEFAULTS = {
 OPTIONAL_REVIEW_KEYS = frozenset({"cognitive_complexity_hard", "nesting_depth_hard"})
 REVIEW_KEYS = frozenset(REVIEW_DEFAULTS) | OPTIONAL_REVIEW_KEYS
 
-# code, metric label, policy trigger key, rule id, section/option, Ruff default
+# code, metric label, policy trigger key, rule id, Ruff section and option
 RUFF_METRICS = (
     (
         "C901",
@@ -31,15 +33,15 @@ RUFF_METRICS = (
         "ruff.C901",
         "mccabe",
         "max-complexity",
-        10,
     ),
-    ("PLR0912", "branches", "branches", "ruff.PLR0912", "pylint", "max-branches", 12),
-    ("PLR0913", "arguments", "arguments", "ruff.PLR0913", "pylint", "max-args", 5),
-    ("PLR0915", "statements", "statements", "ruff.PLR0915", "pylint", "max-statements", 50),
-    ("PLR1702", "nesting_depth", "nesting_depth", "ruff.PLR1702", "pylint", "max-nested-blocks", 5),
+    ("PLR0912", "branches", "branches", "ruff.PLR0912", "pylint", "max-branches"),
+    ("PLR0913", "arguments", "arguments", "ruff.PLR0913", "pylint", "max-args"),
+    ("PLR0915", "statements", "statements", "ruff.PLR0915", "pylint", "max-statements"),
+    ("PLR1702", "nesting_depth", "nesting_depth", "ruff.PLR1702", "pylint", "max-nested-blocks"),
 )
 RUFF_BY_CODE = {entry[0]: entry for entry in RUFF_METRICS}
-RUFF_PREVIEW_RULES = frozenset({"PLR1702"})
+ENABLED_RULES = re.compile(r"^linter\.rules\.enabled = \[(.*?)]$", re.MULTILINE | re.DOTALL)
+RULE_ENTRY = re.compile(r"\s*[\w-]+(?: \(([A-Z]+[0-9]+)\))?,")
 
 
 @dataclass(frozen=True)
@@ -107,98 +109,61 @@ def review_settings(policy: Policy) -> ReviewSettings:
     )
 
 
-def _ruff_config(policy: Policy) -> dict[str, Any]:
-    path = policy.root / CONFIG_DIR / "ruff.toml"
-    return read_toml(path) if path.is_file() else {}
+def ruff_hard_limits(path: Path, settings: ReviewSettings) -> dict[str, int | None]:
+    """Read metric fields from the pinned Ruff check --show-settings output."""
+    try:
+        native = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise AdapterError(f"metrics: cannot read effective Ruff settings {path}: {exc}") from exc
+    rules = ENABLED_RULES.search(native)
+    if rules is None:
+        raise AdapterError("metrics: Ruff settings are missing the enabled rules")
+    enabled: set[str] = set()
+    for line in rules[1].strip("\n").splitlines():
+        match = RULE_ENTRY.fullmatch(line)
+        if match is None:
+            raise AdapterError(f"metrics: invalid enabled rule in Ruff settings: {line!r}")
+        if match[1] is not None:
+            enabled.add(match[1])
 
+    limits: dict[str, int | None] = {}
+    for code, _metric, _key, _rule, section, option in RUFF_METRICS:
+        setting = f"linter.{section}.{option.replace('-', '_')}"
+        value = re.search(rf"^{re.escape(setting)} = ([0-9]+)$", native, re.MULTILINE)
+        if value is None:
+            raise AdapterError(f"metrics: Ruff settings are missing a numeric {setting}")
+        limits[code] = int(value[1]) if code in enabled else None
 
-def _rule_prefix_match(pattern: str, code: str) -> bool:
-    return pattern == "ALL" or code == pattern or code.startswith(pattern)
-
-
-def _selector_specificity(pattern: str) -> int:
-    return 0 if pattern == "ALL" else len(pattern)
-
-
-def _preview_enabled(config: dict[str, Any]) -> bool:
-    lint = table(config, "lint")
-    preview = lint.get("preview")
-    if isinstance(preview, bool):
-        return preview
-    return config.get("preview") is True
-
-
-def _rule_selected(config: dict[str, Any], code: str) -> bool:
-    """Return whether Ruff effectively selects a rule under native settings."""
-    if code in RUFF_PREVIEW_RULES and not _preview_enabled(config):
-        return False
-    containers = [container for container in (config, table(config, "lint")) if container]
-    enabled = -1
-    disabled = -1
-    for container in containers:
-        for key in ("select", "extend-select"):
-            values = container.get(key)
-            if isinstance(values, list):
-                for pattern in values:
-                    if isinstance(pattern, str) and _rule_prefix_match(pattern, code):
-                        enabled = max(enabled, _selector_specificity(pattern))
-        for key in ("ignore", "extend-ignore"):
-            values = container.get(key)
-            if isinstance(values, list):
-                for pattern in values:
-                    if isinstance(pattern, str) and _rule_prefix_match(pattern, code):
-                        disabled = max(disabled, _selector_specificity(pattern))
-    return enabled >= 0 and enabled > disabled
-
-
-def _ruff_configured_limit(config: dict[str, Any], section: str, option: str, default: int) -> int:
-    for container in (table(config, "lint"), config):
-        section_table = table(container, section)
-        value = section_table.get(option)
-        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
-            return value
-    return default
-
-
-def ruff_hard_limits(policy: Policy, settings: ReviewSettings) -> dict[str, int | None]:
-    """Return effective native and policy hard limits for Ruff metric rules."""
-    config = _ruff_config(policy)
-    result: dict[str, int | None] = {}
-    for code, _metric, _key, _rule, section, option, default in RUFF_METRICS:
-        hard = (
-            _ruff_configured_limit(config, section, option, default)
-            if _rule_selected(config, code)
-            else None
+    native_nesting = limits["PLR1702"]
+    policy_nesting = settings.nesting_depth_hard
+    if policy_nesting is not None:
+        limits["PLR1702"] = (
+            policy_nesting if native_nesting is None else min(native_nesting, policy_nesting)
         )
-        if code == "PLR1702" and settings.nesting_depth_hard is not None:
-            hard = (
-                settings.nesting_depth_hard
-                if hard is None
-                else min(hard, settings.nesting_depth_hard)
-            )
-        result[code] = hard
-    return result
+    return limits
 
 
-def metric_args(policy: Policy) -> list[str]:
-    """Return native Ruff flags that measure all component metric rules.
-
-    The Ruff configuration establishes hard limits when a rule is selected.
-    Policy review triggers lower the measurement threshold to the stricter of
-    the trigger and hard limit so both outcomes are visible from one report.
-    """
+def metric_args(policy: Policy, ruff_settings: Path) -> list[str]:
+    """Measure each metric at the stricter of its review trigger and hard limit."""
     settings = review_settings(policy)
-    hard_limits = ruff_hard_limits(policy, settings)
+    hard_limits = ruff_hard_limits(ruff_settings, settings)
     args = [
         "--select",
         ",".join(entry[0] for entry in RUFF_METRICS),
         "--preview",
+        # Measure the exact metric codes even when native lint suppresses them.
+        "--config",
+        "lint.ignore=[]",
+        "--config",
+        "lint.extend-ignore=[]",
+        "--config",
+        "lint.extend-select=[]",
         "--config",
         "lint.per-file-ignores={}",
         "--config",
         "lint.extend-per-file-ignores={}",
     ]
-    for code, _metric, key, _rule, section, option, _default in RUFF_METRICS:
+    for code, _metric, key, _rule, section, option in RUFF_METRICS:
         trigger = int(getattr(settings, key))
         hard = hard_limits[code]
         allowed = min(trigger, hard) if hard is not None else trigger

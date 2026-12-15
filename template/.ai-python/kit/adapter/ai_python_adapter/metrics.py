@@ -191,17 +191,16 @@ def _function_lookup(policy: Policy, spans: list[FunctionSpan], line: int) -> st
 
 
 def _ruff_observations(
-    policy: Policy, settings: ReviewSettings, report_path: Path
+    policy: Policy, settings: ReviewSettings, report_path: Path, hard_limits: dict[str, int | None]
 ) -> list[MetricObservation]:
     report = _read_report(report_path, "Ruff metric")
-    hard_limits = ruff_hard_limits(policy, settings)
     spans_by_path: dict[str, list[FunctionSpan]] = {}
     observations: list[MetricObservation] = []
     for entry in report:
         code = entry.get("code")
         if not isinstance(code, str) or code not in RUFF_BY_CODE:
             continue
-        _code, metric, key, rule, _section, _option, _default = RUFF_BY_CODE[code]
+        _code, metric, key, rule, _section, _option = RUFF_BY_CODE[code]
         message = entry.get("message")
         matched = METRIC_MESSAGE.search(message) if isinstance(message, str) else None
         if matched is None:
@@ -339,7 +338,7 @@ def _classify(
 
 
 def metric_report(
-    policy: Policy, ruff_report: Path, complexipy_report: Path
+    policy: Policy, ruff_report: Path, complexipy_report: Path, ruff_settings: Path
 ) -> tuple[list[str], list[str]]:
     """Return visible review lines and failing hard-limit diagnostics.
 
@@ -347,6 +346,7 @@ def metric_report(
         policy: Parsed project policy.
         ruff_report: JSON diagnostics from native Ruff metric rules.
         complexipy_report: JSON report from Complexipy.
+        ruff_settings: Effective native settings from the pinned Ruff binary.
 
     Returns:
         A tuple of non-failing review/exception lines and hard-limit problems.
@@ -354,7 +354,9 @@ def metric_report(
     settings = review_settings(policy)
     observations = (
         _line_observations(policy, settings)
-        + _ruff_observations(policy, settings, ruff_report)
+        + _ruff_observations(
+            policy, settings, ruff_report, ruff_hard_limits(ruff_settings, settings)
+        )
         + _complexipy_observations(policy, settings, complexipy_report)
     )
     approved = valid_exceptions(policy)

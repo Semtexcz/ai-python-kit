@@ -141,7 +141,10 @@ def _build_parser() -> argparse.ArgumentParser:
     subcommands.add_parser("docstring-format", help="Print the selected docstring format.")
     subcommands.add_parser("plugins", help="Print approved pytest plugin import names.")
     subcommands.add_parser("sync-args", help="Print uv sync group and extra arguments.")
-    subcommands.add_parser("metric-args", help="Print Ruff flags for component metrics.")
+    metric_flags = subcommands.add_parser(
+        "metric-args", help="Print Ruff flags for component metrics."
+    )
+    metric_flags.add_argument("ruff_settings", type=Path)
     subcommands.add_parser(
         "export-runtime-args", help="Print uv export extra arguments for runtime audit."
     )
@@ -152,6 +155,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     metrics.add_argument("ruff_report", type=Path)
     metrics.add_argument("complexipy_report", type=Path)
+    metrics.add_argument("ruff_settings", type=Path)
     architecture = subcommands.add_parser(
         "architecture-metrics", help="Report advisory import-graph architecture metrics."
     )
@@ -175,7 +179,6 @@ _PRINTERS: dict[str, Callable[[Policy], list[str]]] = {
     "docstring-format": lambda policy: [_docstring_format(policy)],
     "plugins": _plugins,
     "sync-args": sync_args,
-    "metric-args": metric_args,
     "export-runtime-args": export_runtime_args,
 }
 
@@ -192,6 +195,8 @@ def _report_command(args: argparse.Namespace, root: Path) -> list[str]:
 def _policy_lines(args: argparse.Namespace, policy: Policy) -> list[str] | None:
     if args.command == "paths":
         return _paths(policy, args.kind)
+    if args.command == "metric-args":
+        return metric_args(policy, args.ruff_settings)
     printer = _PRINTERS.get(args.command)
     return printer(policy) if printer is not None else None
 
@@ -207,7 +212,9 @@ def _policy_problems(args: argparse.Namespace, policy: Policy) -> list[str]:
             print(f"review: {warning}", file=sys.stderr)
         return problems
     if args.command == "metrics":
-        visible, problems = metric_report(policy, args.ruff_report, args.complexipy_report)
+        visible, problems = metric_report(
+            policy, args.ruff_report, args.complexipy_report, args.ruff_settings
+        )
         for line in visible:
             print(line)
         return problems
