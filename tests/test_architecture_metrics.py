@@ -498,6 +498,17 @@ def test_baseline_outside_generated_evidence_and_output_alias_refused(tmp_path: 
 
     evidence_path = project / ".ai-python/evidence/architecture.json"
     evidence_path.parent.mkdir(parents=True, exist_ok=True)
+    other_file = project / "docs/previous-evidence.json"
+    previous_bytes = b'{"previous": true}\n'
+    other_file.write_bytes(previous_bytes)
+    evidence_path.hardlink_to(other_file)
+
+    replaced, new_report = _run(project, output=evidence_path)
+    assert replaced.returncode == 0, replaced.stderr
+    assert new_report is not None
+    assert other_file.read_bytes() == previous_bytes
+    assert not evidence_path.samefile(other_file)
+
     evidence_path.write_text(json.dumps(report), encoding="utf-8")
     evidence_bytes = evidence_path.read_bytes()
     policy_path.write_text(
@@ -679,8 +690,9 @@ def test_architecture_metrics_routes_and_limits_are_documented() -> None:
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize("output_alias", [None, "symlink", "hardlink"])
 def test_unified_check_emits_architecture_evidence_and_ratchet_failure(
-    check: Any, project_copy: Path
+    check: Any, project_copy: Path, output_alias: str | None
 ) -> None:
     baseline = check()
     assert baseline.returncode == 0, baseline.stdout + baseline.stderr
@@ -735,6 +747,21 @@ def test_unified_check_emits_architecture_evidence_and_ratchet_failure(
     )
     baseline_path = project_copy / "docs/architecture-baseline.json"
     baseline_bytes = baseline_path.read_bytes()
+    if output_alias is not None:
+        evidence.unlink()
+        if output_alias == "symlink":
+            evidence.symlink_to(baseline_path)
+        else:
+            evidence.hardlink_to(baseline_path)
+        for _ in range(2):
+            refused = check()
+            assert refused.returncode != 0
+            assert_stage(refused, "architecture-metrics", "FAIL")
+            assert baseline_path.read_bytes() == baseline_bytes
+            assert "aliases configured baseline" in refused.stderr
+            assert evidence.samefile(baseline_path)
+        evidence.unlink()
+
     result = check()
     assert result.returncode != 0
     assert_stage(result, "architecture-metrics", "FAIL")

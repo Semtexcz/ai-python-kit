@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import platform
 import subprocess
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from .architecture_format import format_architecture_lines
@@ -345,6 +347,24 @@ def _ratchet_lines_and_problems(
     return visible, problems
 
 
+def _write_evidence(output: Path, report: dict[str, Any]) -> None:
+    temporary = None
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=output.parent, delete=False
+        ) as stream:
+            temporary = Path(stream.name)
+            json.dump(report, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+        temporary.replace(output)
+    except OSError as exc:
+        raise AdapterError(f"architecture: cannot write evidence {output}: {exc}") from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def architecture_report(
     policy: Policy, *, output: Path | None = None, focus: str | None = None
 ) -> tuple[list[str], list[str]]:
@@ -359,20 +379,28 @@ def architecture_report(
         Visible diagnostics and failing ratchet problems.
     """
     settings = architecture_settings(policy)
-    if output is not None and settings.baseline is not None:
-        baseline_path = repo_path(policy.root, settings.baseline)
-        output_path = output if output.is_absolute() else policy.root / output
-        if baseline_path is not None and output_path.resolve() == baseline_path:
-            raise AdapterError(
-                f"architecture: output '{output}' aliases configured baseline '{settings.baseline}'"
-            )
+    if output is not None:
+        output = output if output.is_absolute() else policy.root / output
+        if settings.baseline is not None:
+            baseline_path = repo_path(policy.root, settings.baseline)
+            if baseline_path is not None:
+                # Resolved names identify symlinks. Inode identity also detects hardlinks.
+                try:
+                    aliases_baseline = output.resolve() == baseline_path
+                    with contextlib.suppress(FileNotFoundError):
+                        aliases_baseline = aliases_baseline or output.samefile(baseline_path)
+                except (OSError, RuntimeError) as exc:
+                    raise AdapterError(
+                        f"architecture: cannot compare output {output}: {exc}"
+                    ) from exc
+                if aliases_baseline:
+                    raise AdapterError(
+                        f"architecture: output '{output}' aliases configured baseline "
+                        f"'{settings.baseline}'"
+                    )
     report = build_architecture_report(policy)
     lines = format_architecture_lines(report, focus)
     if output is not None:
-        try:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        except OSError as exc:
-            raise AdapterError(f"architecture: cannot write evidence {output}: {exc}") from exc
+        _write_evidence(output, report)
     exception_lines, problems = _ratchet_lines_and_problems(policy, report, settings)
     return lines + exception_lines, problems
