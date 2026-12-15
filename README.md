@@ -2,11 +2,13 @@
 
 AI Python Kit is a toolkit for maintainers and coding agents who want consistent engineering quality in new and existing Python projects. It combines project-owned policy, a Copier overlay, existing verification tools, portable Agent Skills, and review based on evidence.
 
-**Status** · PY-M3D/E component-metrics and review-workflow candidate. The
-[M3D/E report](docs/m3d-m3e-report.md) records the #5/#6 implementation,
-design decisions, local and hosted matrix evidence, migration impact and
-remaining findings. The [M3C report](docs/m3c-report.md) records the prior
-B01–B03 corrections. Independent review and release decisions remain separate.
+**Status** · PY-M3F final MVP candidate (architecture fitness metrics and
+non-blocking CI handoff). The [M3F report](docs/m3f-report.md) records the
+#7/#8 implementation, dogfood, local verification, migration impact and
+non-blocking hosted handoff; the [M3D/E report](docs/m3d-m3e-report.md) records
+the prior #5/#6 component-metrics work. MVP scope is frozen for consolidated
+independent acceptance; review, merge, issue closure and release decisions
+remain separate.
 
 The kit supports project initialization, adoption, and tagged updates with Copier. Composable profiles guide engineering choices. The local and CI workflow runs the same checks, and maintainers retain authority over policy exceptions and acceptance.
 
@@ -30,6 +32,7 @@ The kit supports project initialization, adoption, and tagged updates with Copie
 | [M3B acceptance](docs/m3b-acceptance.md) | Independent MVP acceptance findings |
 | [M3C report](docs/m3c-report.md) | Final acceptance remediation, verification, and hosted matrix evidence |
 | [M3D/E report](docs/m3d-m3e-report.md) | Component metrics, modularity review workflow, and verification evidence |
+| [M3F report](docs/m3f-report.md) | Architecture fitness metrics, non-blocking CI handoff, final MVP verification evidence |
 
 ## Repository layout
 

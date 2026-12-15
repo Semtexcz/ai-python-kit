@@ -66,6 +66,15 @@ and simplicity review on `feat/py-m3a-technical-remediation`. See the
 [PY-M3D/E report](m3d-m3e-report.md) for commits, verification and remaining
 independent review items.
 
+## PY-M3F — Final MVP implementation
+
+Implemented issues [#7](https://github.com/Semtexcz/ai-python-kit/issues/7)
+advisory architecture fitness metrics on the pinned Grimp graph and
+[#8](https://github.com/Semtexcz/ai-python-kit/issues/8) non-blocking CI
+handoff routing. Local verification, dogfood output and the hosted handoff are
+recorded in the [PY-M3F report](m3f-report.md). MVP scope is frozen after this
+milestone; independent acceptance and release actions remain separate.
+
 ## M3 — Independent acceptance and release preparation
 
 - **Status** · PY-M3B independent acceptance awaits separate maintainer authorization.
