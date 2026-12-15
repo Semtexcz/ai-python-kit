@@ -39,6 +39,7 @@ RUFF_METRICS = (
     ("PLR1702", "nesting_depth", "nesting_depth", "ruff.PLR1702", "pylint", "max-nested-blocks", 5),
 )
 RUFF_BY_CODE = {entry[0]: entry for entry in RUFF_METRICS}
+RUFF_PREVIEW_RULES = frozenset({"PLR1702"})
 
 
 @dataclass(frozen=True)
@@ -115,24 +116,39 @@ def _rule_prefix_match(pattern: str, code: str) -> bool:
     return pattern == "ALL" or code == pattern or code.startswith(pattern)
 
 
+def _selector_specificity(pattern: str) -> int:
+    return 0 if pattern == "ALL" else len(pattern)
+
+
+def _preview_enabled(config: dict[str, Any]) -> bool:
+    lint = table(config, "lint")
+    preview = lint.get("preview")
+    if isinstance(preview, bool):
+        return preview
+    return config.get("preview") is True
+
+
 def _rule_selected(config: dict[str, Any], code: str) -> bool:
-    selected = False
-    ignored = False
+    """Return whether Ruff effectively selects a rule under native settings."""
+    if code in RUFF_PREVIEW_RULES and not _preview_enabled(config):
+        return False
     containers = [container for container in (config, table(config, "lint")) if container]
+    enabled = -1
+    disabled = -1
     for container in containers:
         for key in ("select", "extend-select"):
             values = container.get(key)
-            if isinstance(values, list) and any(
-                isinstance(item, str) and _rule_prefix_match(item, code) for item in values
-            ):
-                selected = True
+            if isinstance(values, list):
+                for pattern in values:
+                    if isinstance(pattern, str) and _rule_prefix_match(pattern, code):
+                        enabled = max(enabled, _selector_specificity(pattern))
         for key in ("ignore", "extend-ignore"):
             values = container.get(key)
-            if isinstance(values, list) and any(
-                isinstance(item, str) and _rule_prefix_match(item, code) for item in values
-            ):
-                ignored = True
-    return selected and not ignored
+            if isinstance(values, list):
+                for pattern in values:
+                    if isinstance(pattern, str) and _rule_prefix_match(pattern, code):
+                        disabled = max(disabled, _selector_specificity(pattern))
+    return enabled >= 0 and enabled > disabled
 
 
 def _ruff_configured_limit(config: dict[str, Any], section: str, option: str, default: int) -> int:
@@ -177,6 +193,10 @@ def metric_args(policy: Policy) -> list[str]:
         "--select",
         ",".join(entry[0] for entry in RUFF_METRICS),
         "--preview",
+        "--config",
+        "lint.per-file-ignores={}",
+        "--config",
+        "lint.extend-per-file-ignores={}",
     ]
     for code, _metric, key, _rule, section, option, _default in RUFF_METRICS:
         trigger = int(getattr(settings, key))

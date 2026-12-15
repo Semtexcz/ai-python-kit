@@ -113,7 +113,10 @@ names the exact path or path:symbol target.
 The unified check reports `REVIEW metrics:` findings for triggers (exit 0) and
 fails hard limits unless an exact `[[exceptions]]` record has rule, target,
 owner, human approval, expiry and a `baseline` cap at least as high as the
-observed value. Covered violations remain visible as `EXCEPTION metrics:`.
+observed value. Hard-limit applicability follows effective native Ruff
+selection, including preview and selector precedence; metric measurement clears
+per-file suppressions and inline `noqa` while native lint keeps them. Covered
+violations remain visible as `EXCEPTION metrics:`.
 Metric rules are `metric.function_lines`, `metric.module_lines`,
 `metric.cognitive_complexity`, `architecture.fan_in`, `architecture.fan_out`,
 `architecture.dependency_depth`, and native `ruff.C901`, `ruff.PLR0912`,

@@ -531,6 +531,90 @@ def test_optional_nesting_hard_limit_uses_policy_threshold(tmp_path: Path) -> No
     assert "EXCEPTION metrics:" in passed.stdout
 
 
+def test_native_ruff_suppression_does_not_bypass_hard_limit_and_exception(
+    tmp_path: Path,
+) -> None:
+    source = _nested_ifs(5, "deep_five")
+    ruff = (
+        'target-version = "py312"\n'
+        "preview = true\n"
+        "[lint]\n"
+        'select = ["PLR1702"]\n'
+        "[lint.per-file-ignores]\n"
+        '"src/example/core.py" = ["PLR1702"]\n'
+    )
+    failed = _project(
+        tmp_path / "failed",
+        source,
+        policy_extra="nesting_depth_hard = 4\n",
+        ruff=ruff,
+    )
+    native = run(
+        [
+            RUFF,
+            "check",
+            "--config",
+            ".ai-python/config/ruff.toml",
+            "src/example/core.py",
+        ],
+        cwd=failed,
+        env=tool_env(),
+    )
+    assert native.returncode == 0, native.stdout + native.stderr
+    result = _metric_check(failed)
+    combined = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert "error: metrics:" in result.stderr
+    assert "metric=nesting_depth" in combined
+    assert "observed=5" in combined
+    assert "threshold=4" in combined
+    assert "rule=ruff.PLR1702" in combined
+
+    approved = _project(
+        tmp_path / "approved",
+        source,
+        policy_extra="nesting_depth_hard = 4\n"
+        + _exception(rule="ruff.PLR1702", target="src/example/core.py:deep_five", baseline=5),
+        ruff=ruff,
+    )
+    passed = _metric_check(approved)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert "EXCEPTION metrics:" in passed.stdout
+    assert "exception=metric-1" in passed.stdout
+
+
+def test_nesting_hard_limit_follows_effective_ruff_preview_selection(tmp_path: Path) -> None:
+    source = _nested_ifs(6, "deep_six")
+    disabled = _project(
+        tmp_path / "disabled",
+        source,
+        ruff='target-version = "py312"\npreview = false\n[lint]\nselect = ["ALL"]\n',
+    )
+    result = _metric_check(disabled)
+    combined = result.stdout + result.stderr
+    assert result.returncode == 0, combined
+    assert "error: metrics:" not in result.stderr
+    assert "REVIEW metrics:" in result.stdout
+    assert "metric=nesting_depth" in combined
+    assert "observed=6" in combined
+    assert "rule=ruff.PLR1702" in combined
+    assert "threshold=5" not in combined
+
+    enabled = _project(
+        tmp_path / "enabled",
+        source,
+        ruff='target-version = "py312"\npreview = true\n[lint]\nselect = ["ALL"]\n',
+    )
+    enabled_result = _metric_check(enabled)
+    enabled_combined = enabled_result.stdout + enabled_result.stderr
+    assert enabled_result.returncode == 1
+    assert "error: metrics:" in enabled_result.stderr
+    assert "metric=nesting_depth" in enabled_combined
+    assert "observed=6" in enabled_combined
+    assert "threshold=5" in enabled_combined
+    assert "rule=ruff.PLR1702" in enabled_combined
+
+
 def test_python_kit_adapter_dogfoods_component_metrics(tmp_path: Path) -> None:
     project = write_full_project(
         tmp_path / "dogfood",
