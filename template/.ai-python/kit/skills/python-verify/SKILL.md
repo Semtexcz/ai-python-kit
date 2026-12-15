@@ -33,9 +33,11 @@ Apply [ENG-EVID-01](../../engineering/requirements.md#eng-evid-01). Use the actu
 
 The `metrics` stage reports `REVIEW metrics:` triggers with exit zero and `EXCEPTION metrics:` hard-limit findings covered by an exact approved baseline. Passing the stage is deterministic evidence only; record the trigger lines for review disposition and do not claim semantic architecture acceptance from a green gate.
 
+The `architecture-metrics` stage writes versioned `.ai-python/evidence/architecture.json` and `ARCHITECTURE metrics:` lines. Advisory graph findings exit zero; missing/incompatible baselines, tool errors and uncovered opt-in ratchet regressions fail. Flat mode skips only the native contract check, not graph reporting. Record the summary, cycles and baseline new/legacy debt deltas for review.
+
 ## Report
 
-Record the revision and dirty status, command and mode, tool versions, each stage and exit code, tests and coverage, review-trigger dispositions, exception IDs and baselines, and remaining gaps. Use the [evidence format](../../references/evidence.md). A missing disposition is not full acceptance.
+Record the revision and dirty status, command and mode, tool versions, each stage and exit code, tests and coverage, review-trigger and architecture-graph dispositions, exception IDs and baselines, and remaining gaps. Use the [evidence format](../../references/evidence.md). A missing disposition is not full acceptance.
 
 Keep online results separate from deterministic offline claims. An online audit describes the provider and time of that run. Offline mode reports online as skipped, not passed.
 

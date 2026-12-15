@@ -130,6 +130,42 @@ def _empty_test_categories(project: Path) -> str:
     return "categories must not be empty"
 
 
+def _bad_architecture_granularity(project: Path) -> str:
+    _replace(
+        project / ".ai-python/policy.toml",
+        'granularity = "module"',
+        'granularity = "file"',
+    )
+    return "granularity must be module or package"
+
+
+def _unknown_architecture_metric_key(project: Path) -> str:
+    _replace(
+        project / ".ai-python/policy.toml",
+        'granularity = "module"',
+        'granularity = "module"\nunknown_metric = true',
+    )
+    return "unknown_metric"
+
+
+def _missing_architecture_baseline(project: Path) -> str:
+    _replace(
+        project / ".ai-python/policy.toml",
+        'granularity = "module"',
+        'granularity = "module"\nbaseline = "docs/missing-baseline.json"',
+    )
+    return "architecture.metrics.baseline 'docs/missing-baseline.json' is not a file"
+
+
+def _ratchet_without_architecture_baseline(project: Path) -> str:
+    _replace(
+        project / ".ai-python/policy.toml",
+        'granularity = "module"',
+        'granularity = "module"\nratchet = true',
+    )
+    return "ratchet requires baseline"
+
+
 def _bad_review_threshold(project: Path) -> str:
     _replace(project / ".ai-python/policy.toml", "function_lines = 60", "function_lines = 0")
     return "positive integer"
@@ -218,6 +254,25 @@ baseline = 0
 """
         )
     return "'baseline' must be a positive integer"
+
+
+def _architecture_exception_without_baseline(project: Path) -> str:
+    with (project / ".ai-python/policy.toml").open("a", encoding="utf-8") as handle:
+        handle.write(
+            """
+[[exceptions]]
+id = "arch-no-baseline"
+rule = "architecture.fan_out"
+target = "example.core"
+reason = "Legacy architecture baseline."
+owner = "team"
+approved_by = "maintainer"
+approved_on = "2026-11-20"
+expires_on = "2027-11-20"
+approval_ref = "https://example.invalid/1"
+"""
+        )
+    return "metric rule 'architecture.fan_out' requires 'baseline'"
 
 
 def _metric_exception_without_baseline(project: Path) -> str:
@@ -336,7 +391,12 @@ MUTATIONS: list[tuple[Callable[[Path], str], str]] = [
     (_bad_module_hard_limit, "review hard limit"),
     (_hard_limit_below_trigger, "hard below trigger"),
     (_optional_hard_limit_below_trigger, "optional hard below trigger"),
+    (_bad_architecture_granularity, "architecture granularity"),
+    (_unknown_architecture_metric_key, "architecture unknown metric key"),
+    (_missing_architecture_baseline, "architecture missing baseline"),
+    (_ratchet_without_architecture_baseline, "architecture ratchet baseline"),
     (_malformed_metric_baseline, "malformed metric baseline"),
+    (_architecture_exception_without_baseline, "architecture baseline missing"),
     (_metric_exception_without_baseline, "metric baseline missing"),
     (_non_metric_exception_with_baseline, "non-metric baseline"),
     (_unsupported_profile, "unsupported profile"),

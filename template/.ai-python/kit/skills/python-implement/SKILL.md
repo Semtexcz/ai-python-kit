@@ -18,7 +18,7 @@ description: Implement an authorized Python change with project policy, meaningf
 - Keep one cohesive behavior change per increment. Decompose by responsibility, not by line count; a mechanically split but tightly coupled design is not progress.
 - Apply the [test design card](../../engineering/tasks.md#test-design) in pytest using the project markers and fixtures. For a defect or flaky failure, use the optional [systematic debugging workflow](../../engineering/skills/systematic-debugging/SKILL.md) to reproduce it and prove the regression before the fix.
 - Update the docstring in the same change as behavior or signature. Use the configured format and scope.
-- Keep the architecture direction intact. Change `importlinter.ini` and the architecture reference only with an explicit project decision.
+- Keep the architecture direction intact. Change `importlinter.ini` and the architecture reference only with an explicit project decision. Review `ARCHITECTURE metrics:` graph diagnostics and any baseline delta; do not weaken a baseline/ratchet or approve an architecture exception yourself.
 - Prefer the standard library and existing functions. If a dependency is needed, stop and follow [python-dependencies](../python-dependencies/SKILL.md) and the approval process.
 - Avoid broad `# noqa`, `Any`, casts, or type ignores. A narrow suppression needs a rule code and a documented reason.
 - Do not raise thresholds, disable the metrics stage, add blanket exclusions, or approve your own exception. If a legacy hard-limit baseline is genuinely required, stop for maintainer approval of an exact scoped exception with `baseline` and expiry.
@@ -31,7 +31,7 @@ Run the unified check:
 just --justfile .ai-python/kit/justfile --working-directory . check
 ```
 
-Use the [Python evidence format](../../references/evidence.md) to report per-stage outcomes, tests, coverage, component-metric `REVIEW`/`EXCEPTION` lines, dispositions and gaps. The [review checklist](../../references/review-checklist.md) lists the semantic questions behind the deterministic triggers.
+Use the [Python evidence format](../../references/evidence.md) to report per-stage outcomes, tests, coverage, component-metric `REVIEW`/`EXCEPTION` lines, `ARCHITECTURE metrics:` summary/baseline deltas, dispositions and gaps. The [review checklist](../../references/review-checklist.md) lists the semantic questions behind the deterministic triggers.
 
 If a required check fails, fix the implementation or raise the conflict. Do not weaken the gate, delete a meaningful test, or lower a threshold to obtain a pass. See [guardrails](../../references/guardrails.md).
 

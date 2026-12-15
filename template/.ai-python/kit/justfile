@@ -111,7 +111,7 @@ check mode="offline":
         fi
     }
 
-    STAGES=(config format lint metrics types docs architecture dependencies secrets tests)
+    STAGES=(config format lint metrics types docs architecture architecture-metrics dependencies secrets tests)
     if [[ "${MODE}" == "online" ]]; then
         STAGES+=(online)
     fi
@@ -237,6 +237,15 @@ check mode="offline":
         false
     fi
     echo "PASS architecture"
+
+    begin architecture-metrics
+    if [[ ${#METRIC_FILES[@]} -eq 0 ]]; then
+        echo "SKIP architecture.metrics (no production Python files)"
+    else
+        adapter_env architecture-metrics \
+            --output .ai-python/evidence/architecture.json
+    fi
+    echo "PASS architecture-metrics"
 
     begin dependencies
     adapter_env dependencies

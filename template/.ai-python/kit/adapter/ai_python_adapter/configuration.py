@@ -8,6 +8,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
+from .architecture import ARCHITECTURE_METRIC_KEYS, GRANULARITIES
 from .compatibility import validate_python_compatibility
 from .dependency_rules import RESERVED_GROUP, validate_verification_requirements
 from .docstrings import (
@@ -58,7 +59,7 @@ POLICY_KEYS = frozenset(
 )
 POLICY_SECTION_KEYS = {
     "project": {"package", "source", "tests", "verify_groups", "verify_extras"},
-    "architecture": {"style", "reference", "graph"},
+    "architecture": {"style", "reference", "graph", "metrics"},
     "dependencies": {
         "runtime",
         "development",
@@ -216,6 +217,38 @@ def _immediate_children(package_root: Path) -> list[str]:
     return children
 
 
+def _validate_architecture_metrics(
+    architecture: dict[str, Any], policy: Policy, problems: list[str]
+) -> None:
+    if "metrics" not in architecture:
+        return
+    metrics = architecture["metrics"]
+    if not isinstance(metrics, dict):
+        problems.append("policy: [architecture].metrics must be a table")
+        return
+    unknown = set(metrics) - ARCHITECTURE_METRIC_KEYS
+    if unknown:
+        problems.append(
+            "policy: [architecture.metrics] has unknown keys: " + ", ".join(sorted(unknown))
+        )
+    granularity = metrics.get("granularity", "module")
+    if not isinstance(granularity, str) or granularity not in GRANULARITIES:
+        problems.append("policy: [architecture.metrics].granularity must be module or package")
+    if "baseline" in metrics:
+        baseline = metrics["baseline"]
+        if not isinstance(baseline, str) or not baseline.strip():
+            problems.append("policy: [architecture.metrics].baseline must be a non-empty path")
+        else:
+            baseline_path = repo_path(policy.root, baseline)
+            if baseline_path is None or not baseline_path.is_file():
+                problems.append(f"policy: architecture.metrics.baseline '{baseline}' is not a file")
+    ratchet = metrics.get("ratchet", False)
+    if not isinstance(ratchet, bool):
+        problems.append("policy: [architecture.metrics].ratchet must be a boolean")
+    elif ratchet and "baseline" not in metrics:
+        problems.append("policy: [architecture.metrics].ratchet requires baseline")
+
+
 def _validate_architecture(
     root: Path,
     policy: Policy,
@@ -227,6 +260,7 @@ def _validate_architecture(
     _require_keys(architecture, "architecture", ("style", "reference", "graph"), problems)
     _enum(architecture, "architecture", "style", ARCHITECTURE_STYLES, problems)
     _enum(architecture, "architecture", "graph", GRAPH_MODES, problems)
+    _validate_architecture_metrics(architecture, policy, problems)
     reference = architecture.get("reference")
     if isinstance(reference, str) and reference.strip():
         reference_path = repo_path(root, reference)

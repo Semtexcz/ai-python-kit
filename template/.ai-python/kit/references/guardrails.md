@@ -13,8 +13,10 @@ ignores at a demonstrated boundary. Keep suppressions narrow and follow the
 Default Python tests keep [deterministic isolation](engineering-policy.md#testing)
 and reruns must never conceal flakes.
 
-Never raise `[review]` thresholds, disable or bypass the metrics stage, add a
-blanket path exclusion, or approve your own exception or metric baseline.
+Never raise `[review]` thresholds, disable or bypass the metrics or
+architecture-metrics stage, add a blanket path exclusion, silently change a
+configured architecture baseline, or approve your own exception or metric
+baseline.
 Disposition every applicable `REVIEW metrics:` trigger in review evidence, and
 do not split files mechanically or fragment one responsibility to satisfy a
 number. Machine validation checks record shape, matching, dates and baseline

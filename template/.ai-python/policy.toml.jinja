@@ -18,6 +18,10 @@ style = "{{ architecture_resolved }}"
 reference = "docs/architecture.md"
 graph = "{{ graph_mode }}"
 
+# Advisory graph fitness reporting; see .ai-python/kit/references/engineering-policy.md.
+[architecture.metrics]
+granularity = "module"
+
 [dependencies]
 runtime = "balanced"
 development = "reuse-first"

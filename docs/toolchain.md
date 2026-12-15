@@ -21,6 +21,7 @@ still needs the maintainer's license and notice review.
 | pytest-socket | 0.8.1 | MIT | PyPI `pytest-socket==0.8.1` |
 | pydoclint | 0.12.0 | MIT | PyPI `pydoclint==0.12.0` |
 | Flake8 | 7.5.0 | MIT | PyPI `flake8==7.5.0` |
+| Grimp | 3.21 | BSD-2-Clause | PyPI `grimp==3.21` |
 | Import Linter | 2.17 | BSD-2-Clause | PyPI `import-linter==2.17` |
 | deptry | 0.25.1 | MIT | PyPI `deptry==0.25.1` |
 | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | PyPI `packaging==26.4` |
@@ -71,6 +72,7 @@ archive digest, and renders a consumer project on each matrix interpreter.
 | `mypy --config-file` with standard and strict seeds | Enforces typed production definitions, check-untyped bodies, implicit optional, unused ignores, redundant casts, and explicit `Any` at strict. |
 | `flake8 --require-plugins pydoclint --config` with `style = google|numpy|sphinx` | Checks selected `DOC` diagnostics and signatures. `pep257` is reported as a policy skip for the structured check. |
 | `lint-imports --config` with layers, forbidden, and acyclic-siblings contracts | Keeps valid directions and reports direct and transitive forbidden edges and cycles. `--config` is deprecated in 2.17 but remains the documented command. |
+| `architecture-metrics --output` adapter subcommand | Reuses Grimp 3.21 (already a transitive dependency of Import Linter 2.17, now pinned directly in the reserved verification group) to build the internal package graph and compute deterministic fan-in/out, SCCs, instability, reflexive propagation cost and condensation depth without NetworkX or a second parser. Report and baseline semantics are owned by `[architecture.metrics]`; static graph limits need semantic review. |
 | `deptry` with `[tool.deptry]` | Reports missing (`DEP001`), unused (`DEP002`), transitive (`DEP003`), and development-only (`DEP004`) imports on production paths. |
 | `pytest` with `-p pytest_socket --disable-socket` and JUnit XML | Denies Python socket creation and exposes zero/all-skipped suites through the adapter. |
 | `complexipy --isolated --max-complexity-allowed ... --output-format json` | Measures Sonar/Campbell cognitive complexity per function; the adapter applies policy review thresholds and optional hard limits, with exact baseline exceptions. |
@@ -83,7 +85,7 @@ archive digest, and renders a consumer project on each matrix interpreter.
 
 - Gitleaks scans the current worktree with provider rules; it does not prove history is clean. History scans are separate.
 - pytest-socket controls Python socket creation in the test process. Native libraries, subprocesses, and explicit opt-outs are outside that guarantee.
-- Import contracts cover statically visible imports. Dynamic imports and configuration-based coupling need review.
+- Import contracts cover statically visible imports. Dynamic imports, symbol re-exports beyond their static import statement and configuration-based coupling need review. Architecture graph metrics use the same static Grimp graph, keep TYPE_CHECKING imports and isolated nodes, and are advisory unless a project opts into baseline ratcheting; they never replace contract gates or semantic cohesion review.
 - mypy scope is module-based. Public-only or per-object intent uses `[typing].annotation_scope` plus review.
 - pydoclint checks structure and names, not whether the described behavior, units, or assumptions are correct.
 - deptry uses static import scanning; plugins, subprocess use, and dynamic imports need review.

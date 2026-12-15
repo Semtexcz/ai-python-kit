@@ -521,7 +521,7 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     manifest.write_text(
         manifest_text.replace(
             '    "coverage==7.17.5",\n',
-            '    "complexipy==9.0.0",\n    "coverage==7.17.5",\n',
+            '    "complexipy==9.0.0",\n    "coverage==7.17.5",\n    "grimp==3.21",\n',
             1,
         ),
         encoding="utf-8",
@@ -550,6 +550,8 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
     }
     result = _lifecycle(project, env, verification=CHECK)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert_stage(result, "architecture", "PASS")
+    assert_stage(result, "architecture-metrics", "PASS")
     assert_stage(result, "tests", "PASS")
     assert_stage(result, "online.vulnerabilities", "SKIP")
     update = _git(project, "rev-parse", "HEAD")
@@ -611,6 +613,7 @@ def test_original_consumer_update_routing_and_coordinated_rollback(
         verification=CHECK,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    assert_stage(result, "architecture", "PASS")
     assert_stage(result, "tests", "PASS")
     assert not (project / KIT / "engineering").exists()
     assert root.read_text(encoding="utf-8") == old_root

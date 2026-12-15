@@ -16,7 +16,8 @@ Run the unified check before reporting completion:
     just --justfile .ai-python/kit/justfile --working-directory . check
 
 Record [verification evidence](.ai-python/kit/references/evidence.md), including
-dispositions for applicable component-metric review triggers. Do not raise
+dispositions for applicable component-metric review triggers and advisory
+architecture graph metrics/baseline deltas. Do not raise
 thresholds, disable checks or approve your own exceptions; route waivers and
 architectural decisions to the named human approver.
 See [skill discovery and manual opening](.ai-python/kit/README.md#skill-discovery)

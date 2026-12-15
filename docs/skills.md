@@ -24,7 +24,7 @@ recommendations remain advisory. Raise incompatible project rules before acting.
 | `python-review` | Review a concrete diff independently of its author. Inspect code, tests, tool output and component-metric triggers; record a reasoned disposition for each applicable trigger and report actionable findings. A green gate does not substitute for semantic review. |
 | `python-audit` | Review project-level engineering risks, scope, metric trends and approved exceptions against actual code and evidence. Reuse the same evidence and findings format as review. |
 | `python-verify` | Run the applicable unified check, report stage outcomes plus `REVIEW`/`EXCEPTION` metric lines, and preserve pending evidence for skipped and unexecuted work. |
-| `python-architecture` | Select or assess proportionate boundaries, direction, component metrics and contracts. Reject mechanical splitting; prove static constraints with positive and negative fixtures. |
+| `python-architecture` | Select or assess proportionate boundaries, direction, component metrics, advisory graph fitness metrics/baseline deltas and contracts. Reject mechanical splitting; prove static constraints with positive and negative fixtures and do not treat graph metrics as a score or contract replacement. |
 | `python-dependencies` | Compare reuse options, evaluate compatibility and approve-through-maintainer workflow, and review manifest and lock changes. |
 
 Keep six small entries for distinct triggers. Share one review checklist for review and audit and one evidence reference for implementation and verification. Route architecture and dependencies only when relevant. Load scientific or asynchronous guidance in context. Upstream skills supplement these entries and do not replace them.

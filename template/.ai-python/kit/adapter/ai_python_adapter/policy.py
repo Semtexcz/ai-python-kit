@@ -38,6 +38,9 @@ METRIC_RULES = frozenset(
         "ruff.PLR0913",
         "ruff.PLR0915",
         "ruff.PLR1702",
+        "architecture.fan_in",
+        "architecture.fan_out",
+        "architecture.dependency_depth",
     }
 )
 

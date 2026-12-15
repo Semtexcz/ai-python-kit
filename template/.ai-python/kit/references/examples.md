@@ -27,6 +27,19 @@ Exit: 0
 Remaining: none.
 ```
 
+## Architecture metrics evidence
+
+```text
+Command: just --justfile .ai-python/kit/justfile --working-directory . check
+Revision: 9a1c2d4 (clean)
+ARCHITECTURE metrics: scope package=pkg granularity=module components=8 edges=6 revision=9a1c2d4 dirty=no
+ARCHITECTURE metrics: summary fan_in max=2 ... dependency_depth max=2 ... propagation_cost=0.265625 ... cyclic_sccs=0 isolated=2
+ARCHITECTURE metrics: baseline path=docs/architecture-baseline.json status=compared new_debt=... legacy_debt=pkg.legacy_reader new_components=none removed_components=none regressions=0 propagation_cost_delta=+0.000000
+Disposition: one new leaf module adds no internal edge beyond its intended consumer; legacy reader
+remains documented debt. Runtime callback coupling reviewed separately. No metric score or
+refactor prescription; native Import Linter contracts passed.
+```
+
 ## Review report
 
 ```text

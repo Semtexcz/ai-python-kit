@@ -30,6 +30,12 @@ coverage. See the [policy map](engineering-policy.md) for effective settings.
   and verify human approval rather than trusting a valid-looking record.
 - Compare the actual Python package, runtime imports and project module map to
   the native Import Linter contracts or the recorded reason for flat mode.
+- Review `ARCHITECTURE metrics:` summary, cycles, isolated nodes and baseline
+  deltas or `.ai-python/evidence/architecture.json`: confirm new debt is not
+  mistaken for legacy debt, ratchet findings use exact human-approved
+  exceptions, and static fan-in/out, instability, propagation cost and depth
+  are interpreted with runtime and semantic coupling. A green advisory report is
+  not architecture acceptance and no score prescribes a refactor.
 - Review uv manifest and lock changes, declared markers, extras and groups,
   transitive use and deptry reports. Keep application dependencies outside the
   reserved `ai-python-kit` verification group.

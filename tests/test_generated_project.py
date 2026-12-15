@@ -63,6 +63,7 @@ def test_baseline_passes_all_required_stages(
         "types",
         "docs",
         "architecture",
+        "architecture-metrics",
         "dependencies",
         "secrets",
         "tests",

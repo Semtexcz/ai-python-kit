@@ -32,6 +32,25 @@ This document is the project-owned architecture reference named by `.ai-python/p
 The package has at most one immediate importable production child, so `graph = "flat"` is intentional. No internal contract is promised at this size. Add contracts and change `graph` to `"contracts"` before introducing a second child with a meaningful boundary.
 {% endif %}
 
+## Graph metrics
+
+`.ai-python/policy.toml` `[architecture.metrics]` controls the advisory
+`architecture-metrics` stage. The default `module` granularity measures the
+internal import graph and writes versioned evidence to
+`.ai-python/evidence/architecture.json` plus concise
+`ARCHITECTURE metrics:` diagnostics: distinct fan-in/out, cyclic SCCs,
+instability (undefined for isolated nodes), reflexive propagation cost and
+condensation dependency depth. `package` granularity groups modules by
+logical package. Import Linter contracts remain the authoritative gates; graph
+metrics never replace them or semantic review.
+
+Static imports do not cover dynamic imports, external packages, callbacks,
+configuration or data coupling. Re-exports count as their static module import
+and TYPE_CHECKING imports are included. A project-owned baseline JSON can
+distinguish new debt from legacy debt, and explicit `ratchet = true` requires
+human-approved scoped exceptions for new or worsened component metrics. No
+composite score or automatic refactor is prescribed.
+
 ## Review notes
 
 Keep runtime imports, callbacks, and configuration-based coupling consistent with the static graph. Record any deviation and its reason here before relying on an exception.

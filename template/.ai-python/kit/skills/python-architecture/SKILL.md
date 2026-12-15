@@ -21,6 +21,14 @@ Edit `.ai-python/config/importlinter.ini` and keep the root package aligned with
 
 Run the architecture and metrics stages through the unified check. Add both positive and negative fixtures when changing a contract: a valid edge must pass, and a direct or transitive forbidden edge must fail. For flat mode, verify that a second importable sibling makes policy validation fail rather than silently skipping the contract.
 
+## Graph fitness metrics
+
+The unified `architecture-metrics` stage reuses the Grimp import graph and writes versioned `.ai-python/evidence/architecture.json` plus `ARCHITECTURE metrics:` lines. It reports distinct fan-in/out, cyclic SCCs, instability (undefined for isolated nodes), reflexive propagation cost and condensation dependency depth with max/nearest-rank p95, top offenders and per-component drill-down. It is advisory by default; Import Linter contracts stay authoritative and are not replaced or duplicated.
+
+Read `[architecture.metrics]` for `module` or `package` granularity. A configured project-owned baseline compares scope, granularity and Grimp identity and distinguishes new debt from legacy debt; missing or incompatible baselines fail. Opt-in `ratchet = true` fails new or worsened component fan-in, fan-out or depth unless an exact human-approved `[[exceptions]]` record with a sufficient `baseline` cap covers it. Never edit a baseline or approve an exception to clear a finding.
+
+Inspect summary, cycles and baseline deltas for semantic suitability; isolated nodes, high fan-in/out, depth and propagation cost are signals, not an automatic refactor prescription and not a composite score. Dynamic imports, symbol re-exports beyond their static import, external packages and runtime/configuration/data coupling are outside the static graph and need review. Run `architecture-metrics --component NAME` when drill-down helps.
+
 ## Component metrics and review
 
 Treat size and complexity triggers as signals, not verdicts. Inspect responsibilities, cohesion, public surface, dependency direction, runtime coupling, state transitions and size trends alongside the metric. For substantial growth or repeated local patches, compare cohesive decomposition and simplification with existing alternatives before adding another mechanism; record why the design is proportionate to supported use cases.

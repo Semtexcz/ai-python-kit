@@ -15,10 +15,11 @@ A missing required stage is **not executed**.
 - Policy schema and template revision.
 - Interpreter and tool versions.
 - Command and mode, for example `just --justfile .ai-python/kit/justfile --working-directory . check`.
-- One outcome and exit code per stage: config, format, lint, metrics, types, docs, architecture, dependencies, secrets, tests, online.
+- One outcome and exit code per stage: config, format, lint, metrics, types, docs, architecture, architecture-metrics, dependencies, secrets, tests, online.
 - Test counts and coverage summary.
 - Every applicable component-metric `REVIEW metrics:` trigger with a reasoned disposition, or why the check was unavailable.
-- Applicable exception IDs, exact scope and metric baselines.
+- Architecture graph summary, cyclic SCCs, isolated nodes and baseline deltas from `ARCHITECTURE metrics:` or the versioned evidence JSON, with semantic dispositions for meaningful findings.
+- Applicable exception IDs, exact scope and metric baselines, including architecture ratchet baselines.
 - Remaining findings and unexecuted checks.
 
 ## Example
@@ -36,6 +37,7 @@ PASS metrics (REVIEW entries and dispositions below)
 PASS types
 PASS docs
 PASS architecture
+PASS architecture-metrics (ARCHITECTURE metrics summary/deltas below)
 PASS dependencies
 PASS secrets
 PASS tests (42 passed; line 93.1%, branch 88.4%)
@@ -46,7 +48,11 @@ Exit: 0
 Record component metric review evidence alongside gate output: each
 `REVIEW metrics:` line needs a reasoned disposition tied to the reviewed
 revision, for example cohesive responsibility confirmed, simplification chosen,
-or a concrete follow-up finding. List `EXCEPTION metrics:` records with their
+or a concrete follow-up finding. Also record the architecture graph summary
+(`ARCHITECTURE metrics:`) and any baseline regressions/new debt versus unchanged
+legacy debt, explaining why cycles, high fan-in/out or depth are acceptable or
+need follow-up; the static graph does not judge runtime or semantic coupling.
+List `EXCEPTION metrics:` and `EXCEPTION architecture:` records with their
 exception ID and baseline. A missing disposition means semantic acceptance is
 not complete even when the deterministic stage passed.
 

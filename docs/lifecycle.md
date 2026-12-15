@@ -433,12 +433,38 @@ target predates the shared snapshot or policy map. The staged managed
 rollback only restores the update's overlay and answers. It leaves the
 project-owned migration to the consumer owner.
 
+## Migrate architecture fitness metrics and the Grimp pin
+
+The updated overlay adds the advisory `architecture-metrics` stage and requires
+Grimp 3.21 in the reserved `ai-python-kit` verification group. Grimp is already
+the import-graph library used by Import Linter, but it is now a directly pinned
+verification tool so the adapter imports an explicit dependency.
+
+1. In a separately reviewed project-owned change, add `grimp==3.21` to the
+   reserved group, refresh `uv.lock`, and review the resulting diff. A staging
+   check refuses configuration until this pin exists.
+2. Existing `[architecture]` policy remains valid: without
+   `[architecture.metrics]`, reporting defaults to `module` granularity and
+   stays advisory. Add the optional table to choose `package` granularity,
+   configure a project-owned `baseline` JSON path, or enable `ratchet = true`
+   with that baseline. Review the graph scope and limitations in the
+   [policy reference](policies.md#architecture-fitness-metrics).
+3. Optionally generate a baseline from reviewed `.ai-python/evidence/architecture.json`,
+   store it at the project-owned path, and review its scope, tool identity and
+   metrics. A baseline is comparison evidence, not approval; ratchet exceptions
+   use exact `[[exceptions]]` records with human approval and `baseline` caps.
+4. For a rolled-back kit overlay on a project that already added the pin,
+   remove `grimp==3.21` and refresh the lock in a coordinated owner-reviewed
+   commit; older overlays reject the unexpected tool pin.
+
 ## Migrate component metrics and the Complexipy pin
 
 Existing consumers keep their project-owned `.ai-python/policy.toml`, native
 Ruff configuration and `pyproject.toml` during a managed kit update. The
 updated overlay adds the `metrics` stage and requires Complexipy 9.0.0 in the
-reserved `ai-python-kit` verification group.
+reserved `ai-python-kit` verification group; the Grimp pin for
+`architecture-metrics` is covered in
+[migrate architecture fitness metrics](#migrate-architecture-fitness-metrics-and-the-grimp-pin).
 
 1. In a separately reviewed project-owned change, add `complexipy==9.0.0` to
    the reserved group, refresh `uv.lock`, and review the resulting diff. A

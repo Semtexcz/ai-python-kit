@@ -23,7 +23,7 @@ Every record needs a stable unique `id`, exact `rule`, narrow `target`, `reason`
 
 - `dependency.runtime` and `dependency.development` use exact normalized package names for `stdlib-only` mode.
 - Native exceptions use the exact tool rule code and a specific path, object, or import edge.
-- Component-metric exceptions use `metric.function_lines` or `metric.module_lines` with the exact path target, `metric.cognitive_complexity` with `path:symbol`, or native `ruff.C901`, `ruff.PLR0912`, `ruff.PLR0913`, `ruff.PLR0915`, `ruff.PLR1702` with `path:symbol`. They require `baseline` and prevent new symbols/files and worsening above the recorded value.
+- Component-metric exceptions use `metric.function_lines` or `metric.module_lines` with the exact path target, `metric.cognitive_complexity` with `path:symbol`, or native `ruff.C901`, `ruff.PLR0912`, `ruff.PLR0913`, `ruff.PLR0915`, `ruff.PLR1702` with `path:symbol`. Architecture ratchet exceptions use `architecture.fan_in`, `architecture.fan_out` or `architecture.dependency_depth` with the exact component name target. They require `baseline` and prevent new symbols/files/components and worsening above the recorded value.
 - An expired record fails the applicable gate. It never permits a violation after expiry.
 - An unapproved proposal remains in discussion and grants nothing.
 - Review dependency additions and lock diffs even when no exception is needed.

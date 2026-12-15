@@ -11,6 +11,7 @@ dev = [
     "complexipy==9.0.0",
     "copier==9.19.1",
     "coverage==7.17.5",
+    "grimp==3.21",
     "mypy==2.4.1",
     "packaging==26.4",
     "pytest==9.2.0",

@@ -95,6 +95,9 @@ def test_local_and_ci_provision_the_same_locked_groups_and_extras(render, tmp_pa
         assert (project / "uv.lock").read_bytes() == locked
         environments.append(installed)
     assert environments[0] == environments[1]
+    assert (local / ".ai-python/evidence/architecture.json").read_bytes() == (
+        ci / ".ai-python/evidence/architecture.json"
+    ).read_bytes()
 
 
 def test_empty_cache_fails_with_provisioning_instructions(

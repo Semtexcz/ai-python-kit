@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from .adoption import adoption_preflight
+from .architecture import architecture_report
 from .configuration import validate_policy
 from .dependency_rules import (
     check_dependencies,
@@ -151,6 +152,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     metrics.add_argument("ruff_report", type=Path)
     metrics.add_argument("complexipy_report", type=Path)
+    architecture = subcommands.add_parser(
+        "architecture-metrics", help="Report advisory import-graph architecture metrics."
+    )
+    architecture.add_argument("--output", type=Path, help="Write versioned JSON evidence here.")
+    architecture.add_argument("--component", help="Print drill-down for one exact component.")
     junit = subcommands.add_parser("junit-check", help="Check a JUnit XML report.")
     junit.add_argument("path", type=Path)
     audit = subcommands.add_parser("audit-check", help="Interpret a pip-audit JSON report.")
@@ -202,6 +208,14 @@ def _policy_problems(args: argparse.Namespace, policy: Policy) -> list[str]:
         return problems
     if args.command == "metrics":
         visible, problems = metric_report(policy, args.ruff_report, args.complexipy_report)
+        for line in visible:
+            print(line)
+        return problems
+    if args.command == "architecture-metrics":
+        output = None
+        if args.output is not None:
+            output = args.output if args.output.is_absolute() else policy.root / args.output
+        visible, problems = architecture_report(policy, output=output, focus=args.component)
         for line in visible:
             print(line)
         return problems

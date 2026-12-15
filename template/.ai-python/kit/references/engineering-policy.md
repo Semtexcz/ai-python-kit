@@ -43,6 +43,12 @@ Apply [ENG-ARCH-01](../engineering/requirements.md#eng-arch-01) and
 
 Use `flat` only when the package has no intended internal boundary and at most one immediate importable production child (excluding `__init__.py`). Record the reason in the reference. Any other layout uses `contracts` with at least one meaningful Import Linter contract. Keep runtime imports and configuration-based coupling consistent with the static graph.
 
+### Architecture fitness metrics
+
+The unified `architecture-metrics` stage builds the internal package graph with Grimp and writes versioned `.ai-python/evidence/architecture.json`. `[architecture.metrics].granularity` selects `module` (default) or logical `package` components; `importer -> imported` edges are distinct internal static imports, with package `__init__` and isolated nodes included, TYPE_CHECKING imports included, re-exports recorded as their static module imports, and external/dynamic/runtime coupling excluded or left to semantic review. Definitions: distinct fan-in/fan-out, cyclic SCCs with internal dependency evidence, instability `fan_out/(fan_in+fan_out)` undefined for isolated nodes, reflexive propagation cost `sum(reachable including self)/N²`, and dependency depth as the longest outgoing path in the SCC condensation DAG. Summary max/nearest-rank p95, top offenders and per-component drill-down are reported; no composite score or refactor prescription is produced.
+
+Graph findings, cycles and baseline deltas are advisory by default while Import Linter remains the architecture gate. `[architecture.metrics].baseline` names a project-owned comparison JSON; compatibility requires matching format, graph scope, granularity and Grimp version. Deltas distinguish new debt from unchanged legacy debt. `ratchet = true` requires that baseline and fails new or worsened component fan-in, fan-out or dependency depth unless an exact approved `[[exceptions]]` record with `architecture.fan_in`, `architecture.fan_out` or `architecture.dependency_depth`, component target and `baseline` cap covers it. Recomputed values above the cap fail; visible covered findings print `EXCEPTION architecture:`. Missing or incompatible baselines never silently pass. Review every `ARCHITECTURE metrics:` summary, cycle and baseline-delta line for semantic suitability; do not game metrics or split cohesive modules mechanically.
+
 ## Dependencies
 
 Apply [ENG-DEP-01](../engineering/requirements.md#eng-dep-01). Evaluate runtime,
@@ -109,7 +115,8 @@ fails hard limits unless an exact `[[exceptions]]` record has rule, target,
 owner, human approval, expiry and a `baseline` cap at least as high as the
 observed value. Covered violations remain visible as `EXCEPTION metrics:`.
 Metric rules are `metric.function_lines`, `metric.module_lines`,
-`metric.cognitive_complexity`, and native `ruff.C901`, `ruff.PLR0912`,
+`metric.cognitive_complexity`, `architecture.fan_in`, `architecture.fan_out`,
+`architecture.dependency_depth`, and native `ruff.C901`, `ruff.PLR0912`,
 `ruff.PLR0913`, `ruff.PLR0915`, and `ruff.PLR1702`.
 Disposition every applicable trigger in review evidence; a green gate does not
 prove cohesion or make mechanical splitting acceptable. Keep a cohesive
