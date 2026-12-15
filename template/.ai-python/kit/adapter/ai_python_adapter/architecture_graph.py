@@ -6,6 +6,7 @@ import contextlib
 import math
 import sys
 from collections import deque
+from pathlib import Path
 from typing import Any
 
 from .policy import AdapterError, Policy, repo_path, table
@@ -29,6 +30,42 @@ def _graph_roots(policy: Policy, package: str) -> list[str]:
         if (base / top_level).is_dir() or (base / f"{top_level}.py").is_file():
             roots.append(str(base))
     return roots
+
+
+def _test_roots(policy: Policy) -> list[Path]:
+    project = table(policy.data, "project")
+    tests = project.get("tests", [])
+    if not isinstance(tests, list):
+        return []
+    roots: list[Path] = []
+    for value in tests:
+        if not isinstance(value, str):
+            continue
+        resolved = repo_path(policy.root, value)
+        if resolved is not None and resolved.exists():
+            roots.append(resolved)
+    return sorted(set(roots))
+
+
+def _module_path(roots: list[str], module: str) -> Path | None:
+    relative = Path(*module.split("."))
+    for root in roots:
+        base = Path(root) / relative
+        for candidate in (
+            base.with_suffix(".py"),
+            base / "__init__.py",
+            base,
+        ):
+            if candidate.exists():
+                return candidate.resolve()
+    return None
+
+
+def _excluded_module(module: str, roots: list[str], test_roots: list[Path]) -> bool:
+    path = _module_path(roots, module)
+    if path is None:
+        return False
+    return any(path == root or root in path.parents for root in test_roots)
 
 
 def _build_graph(policy: Policy, package: str) -> Any:
@@ -71,9 +108,14 @@ def _component_name(module: str, package: str, granularity: str) -> str:
 def _internal_graph(
     policy: Policy, package: str, granularity: str
 ) -> tuple[list[str], list[tuple[str, str]], dict[str, str]]:
+    roots = _graph_roots(policy, package)
+    test_roots = _test_roots(policy)
     graph = _build_graph(policy, package)
     modules = sorted(
-        module for module in graph.modules if module == package or module.startswith(f"{package}.")
+        module
+        for module in graph.modules
+        if (module == package or module.startswith(f"{package}."))
+        and not _excluded_module(module, roots, test_roots)
     )
     mapping = {module: _component_name(module, package, granularity) for module in modules}
     components = sorted(set(mapping.values()))

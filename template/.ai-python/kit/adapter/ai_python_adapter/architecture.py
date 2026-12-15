@@ -123,6 +123,17 @@ def _baseline_candidates(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {item["name"]: item for item in report["metrics"]["components"]}
 
 
+def _same_scope_values(left: Any, right: Any) -> bool:
+    if (
+        isinstance(left, list)
+        and isinstance(right, list)
+        and all(isinstance(item, str) for item in left)
+        and all(isinstance(item, str) for item in right)
+    ):
+        return sorted(left) == sorted(right)
+    return left == right
+
+
 def _compare_baseline(
     current: dict[str, Any], baseline: dict[str, Any], path: str
 ) -> dict[str, Any]:
@@ -138,6 +149,26 @@ def _compare_baseline(
                 f"architecture: baseline '{path}' scope {key} "
                 f"{baseline_scope.get(key)!r} differs from {current_scope.get(key)!r}"
             )
+    if not _same_scope_values(baseline_scope.get("source"), current_scope.get("source")):
+        raise AdapterError(
+            f"architecture: baseline '{path}' scope source "
+            f"{baseline_scope.get('source')!r} differs from {current_scope.get('source')!r}"
+        )
+    baseline_exclusions = baseline_scope.get("exclusions")
+    current_exclusions = current_scope.get("exclusions")
+    if not isinstance(baseline_exclusions, dict):
+        raise AdapterError(f"architecture: baseline '{path}' is missing graph scope exclusions")
+    baseline_tests = baseline_exclusions.get("configured_test_roots")
+    current_tests = (
+        current_exclusions.get("configured_test_roots")
+        if isinstance(current_exclusions, dict)
+        else None
+    )
+    if not _same_scope_values(baseline_tests, current_tests):
+        raise AdapterError(
+            f"architecture: baseline '{path}' scope configured_test_roots "
+            f"{baseline_tests!r} differs from {current_tests!r}"
+        )
     baseline_tools = baseline.get("tools")
     grimp_version = baseline_tools.get("grimp") if isinstance(baseline_tools, dict) else None
     if grimp_version != current["tools"]["grimp"]:

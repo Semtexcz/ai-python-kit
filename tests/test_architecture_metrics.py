@@ -515,6 +515,92 @@ def test_baseline_outside_generated_evidence_and_output_alias_refused(tmp_path: 
     assert evidence_path.read_bytes() == evidence_bytes
 
 
+def test_graph_excludes_configured_test_root_under_package(tmp_path: Path) -> None:
+    project = _project(
+        tmp_path / "project",
+        {
+            "core.py": (
+                '"""Core."""\n\n'
+                "from example.helper import VALUE\n"
+                "from example.test_area.test_unit import TEST_VALUE\n\n"
+                "TOTAL = VALUE + TEST_VALUE\n"
+            ),
+            "helper.py": '"""Helper."""\n\nVALUE = 1\n',
+            "test_area/__init__.py": '"""Configured test package."""\n',
+            "test_area/test_unit.py": '"""Test unit."""\n\nTEST_VALUE = 2\n',
+        },
+    )
+    policy_path = project / ".ai-python/policy.toml"
+    policy_path.write_text(
+        policy_path.read_text(encoding="utf-8").replace(
+            'tests = ["tests"]',
+            'tests = ["tests", "src/example/test_area"]',
+        ),
+        encoding="utf-8",
+    )
+    result, report = _run(project)
+    assert result.returncode == 0, result.stderr
+    assert report is not None
+    assert report["scope"]["exclusions"]["configured_test_roots"] == [
+        "tests",
+        "src/example/test_area",
+    ]
+    components = _components(report)
+    assert "example.test_area" not in components
+    assert "example.test_area.test_unit" not in components
+    assert components["example.core"]["imports"] == ["example.helper"]
+    assert components["example.helper"]["imported_by"] == ["example.core"]
+    assert "test_area" not in json.dumps(report["metrics"]["components"])
+
+
+def test_baseline_rejects_incompatible_source_and_test_scope(tmp_path: Path) -> None:
+    project = _project(tmp_path / "project", {"core.py": '"""Core."""\n'})
+    initial, report = _run(project)
+    assert initial.returncode == 0, initial.stderr
+    assert report is not None
+    baseline_path = project / "docs/architecture-baseline.json"
+    baseline_path.write_text(json.dumps(report), encoding="utf-8")
+    policy_path = project / ".ai-python/policy.toml"
+    original_policy = policy_path.read_text(encoding="utf-8")
+    policy_path.write_text(
+        original_policy
+        + _metrics_table(
+            'granularity = "module"',
+            'baseline = "docs/architecture-baseline.json"',
+        ),
+        encoding="utf-8",
+    )
+
+    mismatched_source = json.loads(json.dumps(report))
+    mismatched_source["scope"]["source"] = ["generated"]
+    baseline_path.write_text(json.dumps(mismatched_source), encoding="utf-8")
+    source_result, _ = _run(project)
+    assert source_result.returncode == 1
+    assert "scope source ['generated'] differs from ['src']" in source_result.stderr
+
+    missing_exclusions = json.loads(json.dumps(report))
+    del missing_exclusions["scope"]["exclusions"]
+    baseline_path.write_text(json.dumps(missing_exclusions), encoding="utf-8")
+    missing_result, _ = _run(project)
+    assert missing_result.returncode == 1
+    assert "missing graph scope exclusions" in missing_result.stderr
+
+    baseline_path.write_text(json.dumps(report), encoding="utf-8")
+    test_root = project / "src/example/test_area"
+    test_root.mkdir()
+    (test_root / "__init__.py").write_text('"""Test area."""\n', encoding="utf-8")
+    policy_path.write_text(
+        policy_path.read_text(encoding="utf-8").replace(
+            'tests = ["tests"]',
+            'tests = ["tests", "src/example/test_area"]',
+        ),
+        encoding="utf-8",
+    )
+    test_result, _ = _run(project)
+    assert test_result.returncode == 1
+    assert "scope configured_test_roots" in test_result.stderr
+
+
 def test_python_kit_adapter_dogfoods_architecture_metrics(tmp_path: Path) -> None:
     project = write_full_project(
         tmp_path / "dogfood",
